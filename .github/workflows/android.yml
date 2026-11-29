@@ -93,11 +93,11 @@ jobs:
       - name: Name APK by build
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/skycook-local-0.3.10-${BUILD_SHA:0:7}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/skycook-local-0.3.11-${BUILD_SHA:0:7}.apk"
         env:
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/upload-artifact@v4
         with:
-          name: skycook-local-0.3.10-${{ github.run_id }}
+          name: skycook-local-0.3.11-${{ github.run_id }}
           path: artifacts/*.apk
           if-no-files-found: error

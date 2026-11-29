@@ -1,4 +1,4 @@
-import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature,validateLiveTime,canChangeWarming} from './protocol.js';
+import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature,validateLiveTime,canChangeWarming,REHEAT_PROGRAM,isReheating} from './protocol.js';
 // Transport-independent request/reply engine. No automatic retries of writes.
 export class Session {
  constructor(transport,log=()=>{}){this.transport=transport;this.log=log;this.seq=0;this.pending=null;this.closed=false;}
@@ -36,6 +36,21 @@ export class Session {
  requireAck(await this.request(CMD.SET_WARMING,[enabled?1:0]));
  const after=await this.status();
  if(!canChangeWarming(after)||after.program!==before.program||after.sub!==before.sub||after.temp!==before.temp||after.keepWarm!==enabled||!(after.minutes===before.minutes||(before.mode===5&&after.mode===5&&after.minutes===before.minutes-1)))throw Object.assign(Error('Изменение автоподогрева не подтверждено. Проверьте дисплей прибора'),{actualState:after});
+ return after;
+ }
+ async startReheat(stillCurrent=()=>true){
+ const before=await this.status();
+ if(!idle(before))throw Object.assign(Error('Разогрев доступен только в режиме ожидания или настройки'),{actualState:before});
+ if(!stillCurrent())throw Error('Операция отменена');
+ requireAck(await this.request(CMD.SELECT_PROGRAM,[REHEAT_PROGRAM]));
+ const selected=await this.status();
+ // Do not send START if selection itself started the heating mode.
+ if(isReheating(selected)&&selected.temp===70&&!selected.error&&!selected.locked)return selected;
+ if(!idle(selected)||selected.mode!==1||selected.program!==REHEAT_PROGRAM||selected.sub!==0||selected.temp!==70||selected.keepWarm)throw Object.assign(Error('Выбор разогрева не подтверждён. Запуск отменён'),{actualState:selected});
+ if(!stillCurrent())throw Error('Операция отменена');
+ requireAck(await this.request(CMD.START));
+ const after=await this.status();
+ if(!isReheating(after)||after.temp!==70||after.error||after.locked)throw Object.assign(Error('Запуск разогрева не подтверждён. Проверьте дисплей прибора'),{actualState:after});
  return after;
  }
  async stop(){requireAck(await this.request(CMD.STOP));const after=await this.status();if(![0,1].includes(after.mode))throw Error('Остановка не подтверждена. Используйте кнопку отмены на приборе');return after;}
