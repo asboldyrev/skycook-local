@@ -1,4 +1,4 @@
-# SkyCook Local 0.1.0
+# SkyCook Local 0.2.4
 
 Независимый экспериментальный контроллер REDMOND SkyCooker RMC-M225S для Android. Vue 3, Vite, Capacitor 7, @capacitor-community/bluetooth-le 7. Телефон соединяется напрямую по BLE, сервер, аккаунт и интернет для работы не требуются.
 
@@ -27,6 +27,23 @@ APK: `android/app/build/outputs/apk/debug/app-debug.apk`. Скопируйте �
 ### GitHub Actions (без локального Android Studio)
 
 Загрузите файлы проекта (включая скрытую папку `.github`) в свой репозиторий. На вкладке Actions выберите `Android debug APK` → Run workflow. После успешной сборки скачайте артефакт `skycook-local-debug` внизу страницы запуска. В репозитории не требуется хранить сгенерированную папку android. Первый `npm install` создаёт lockfile; для воспроизводимости зафиксируйте его в репозитории. Workflow предоставлен, но не запускался в этой среде.
+
+### Постоянная подпись APK для обновлений
+
+С версии 0.2.2 CI требует секрет репозитория `ANDROID_DEBUG_KEYSTORE`. Один раз создайте отдельный ключ на своём компьютере (JDK, GitHub CLI с доступом к репозиторию):
+
+```bash
+mkdir -p ~/.local/share/skycook-signing
+chmod 700 ~/.local/share/skycook-signing
+keytool -genkeypair -keystore ~/.local/share/skycook-signing/debug.keystore \
+  -storetype JKS -storepass android -keypass android \
+  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+  -dname "CN=SkyCook Local,O=Personal,C=RU"
+chmod 600 ~/.local/share/skycook-signing/debug.keystore
+base64 -w0 ~/.local/share/skycook-signing/debug.keystore | gh secret set ANDROID_DEBUG_KEYSTORE --repo asboldyrev/skycook-local
+```
+
+Храните резервную копию файла ключа вне репозитория; не публикуйте его и не пересоздавайте при каждой сборке. Это приватная тестовая подпись, не предназначенная для публикации в магазине. Без секрета сборка APK намеренно завершается ошибкой. После настройки запустите новый workflow или повторите последний. Если предыдущая версия подписана другим ключом, потребуется однократное удаление старого приложения; затем обновления с этим ключом должны устанавливаться поверх. Сохраните ключ сопряжения до удаления. Для локальной сборки с той же подписью используйте тот же файл в стандартном Android debug keystore или настройте Gradle отдельно. Начиная с 0.2.4 Gradle получает путь к ключу явно, а CI сверяет SHA-256 сертификата готового APK с сертификатом из секрета и проверяет фактические Android versionCode/versionName перед публикацией. CI устанавливает versionCode на основе номера запуска и versionName из package.json. Не меняйте подпись и не сбрасывайте номер workflow.
 
 ## Демонстрация на ПК
 

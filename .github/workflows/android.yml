@@ -35,12 +35,69 @@ jobs:
       - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - run: npm test
       - run: npm run build
+        env:
+          VITE_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - run: if [ ! -d android ]; then npm run android:init; fi
       - run: npx cap sync android
-      - run: bash gradlew assembleDebug
+      - name: Set Android version and persistent signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Configure repository secret ANDROID_DEBUG_KEYSTORE before building an installable update. See README."
+            exit 1
+          fi
+          umask 077
+          KEYSTORE_PATH="$RUNNER_TEMP/skycook-signing.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+          keytool -exportcert -keystore "$KEYSTORE_PATH" -storepass android -alias androiddebugkey -file "$RUNNER_TEMP/skycook-cert.der"
+          EXPECTED_CERT_SHA256=$(sha256sum "$RUNNER_TEMP/skycook-cert.der" | cut -d ' ' -f 1)
+          echo "SKYCOOK_KEYSTORE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "EXPECTED_CERT_SHA256=$EXPECTED_CERT_SHA256" >> "$GITHUB_ENV"
+          echo "Expected signing certificate: $EXPECTED_CERT_SHA256"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const file = 'android/app/build.gradle';
+          const source = fs.readFileSync(file, 'utf8');
+          const version = JSON.parse(fs.readFileSync('package.json','utf8')).version;
+          const code = 1000 + Number(process.env.GITHUB_RUN_NUMBER);
+          if (!Number.isSafeInteger(code) || code < 1001) throw Error('Invalid versionCode');
+          if (!/\bversionCode\s+\d+/.test(source) || !/\bversionName\s+["'][^"']+["']/.test(source)) throw Error('Android version fields not found');
+          fs.writeFileSync(file, source.replace(/\bversionCode\s+\d+/, 'versionCode '+code).replace(/\bversionName\s+["'][^"']+["']/, 'versionName "'+version+'"'));
+          NODE
+      - name: Build APK with explicit signing configuration
+        run: |
+          bash gradlew assembleDebug \
+            -Pandroid.injected.signing.store.file="$SKYCOOK_KEYSTORE" \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android
         working-directory: android
+      - name: Verify APK signature
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          REPORT=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK")
+          printf '%s\n' "$REPORT"
+          ACTUAL_CERT_SHA256=$(printf '%s\n' "$REPORT" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          if [ -z "$EXPECTED_CERT_SHA256" ] || [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::APK signing certificate does not match repository signing key"
+            exit 1
+          fi
+          BADGING=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")
+          PACKAGE_LINE=$(printf '%s\n' "$BADGING" | sed -n '/^package: /p')
+          echo "$PACKAGE_LINE"
+          VERSION=$(node -p "require('./package.json').version")
+          EXPECTED_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          [[ "$PACKAGE_LINE" == *"name='local.skycook.controller'"* && "$PACKAGE_LINE" == *"versionCode='$EXPECTED_CODE'"* && "$PACKAGE_LINE" == *"versionName='$VERSION'"* ]] || { echo "::error::APK package/version mismatch"; exit 1; }
+          echo "APK certificate and Android version verified"
+      - name: Name APK by build
+        run: |
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/skycook-local-0.2.4-${BUILD_SHA:0:7}.apk"
+        env:
+          BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/upload-artifact@v4
         with:
-          name: skycook-local-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: skycook-local-0.2.4-${{ github.run_id }}
+          path: artifacts/*.apk
           if-no-files-found: error
