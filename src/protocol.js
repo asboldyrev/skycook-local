@@ -2,7 +2,7 @@
 export const SERVICE='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 export const TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 export const RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SET_TEMPERATURE:0x0b, AUTH:255 });
+export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SET_TEMPERATURE:0x0b, SET_COOK_TIME:0x0c, AUTH:255 });
 // Program mapping from upstream; time limits from RMC-M225S manual.
 export const PROGRAMS=Object.freeze([
  [0,'Жарка',150,15,5,90,1], [1,'Рис / крупы',100,25,5,120,1],
@@ -24,6 +24,14 @@ export function validateLiveTemperature(s,temp){
  if(temp>130&&s.minutes>120)throw Error('При температуре выше 130 °C время программы не должно превышать 2 часа');
  if(temp<80&&s.keepWarm)throw Error('При включённом автоподогреве температура ниже 80 °C недоступна');
  return temp;
+}
+// 0x0c is documented as cooker time by hassio-r4s and delay by BLE2MQTT.
+ // Restrict experimental use to active cooking, never standby or delayed start.
+export function validateLiveTime(s,minutes){
+ if(!canChangeTemperature(s)||s.mode!==5)throw Error('Изменение времени доступно только во время приготовления');
+ const p=PROGRAMS[s.program];
+ if(!Number.isInteger(minutes)||minutes<p.min||minutes>p.max||(s.temp>130&&minutes>120))throw Error('Недопустимое время приготовления');
+ return minutes;
 }
 export const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(' ');
 export function keyBytes(key){if(!/^[0-9a-f]{16}$/i.test(key)) throw Error('Ключ должен содержать 16 HEX-символов');return Uint8Array.from(key.match(/../g),x=>parseInt(x,16));}
