@@ -32,9 +32,9 @@ export class Session {
  const before=await this.status();
  if(typeof enabled!=='boolean'||before.program!==expectedProgram||!canChangeWarming(before))throw Object.assign(Error('Изменение автоподогрева сейчас недоступно'),{actualState:before});
  if(before.keepWarm===enabled)return before;
- // ReadyForSky RMC22X SetWarming uses 1 for enable, 0 for disable.
- // The status flag on M225S firmware 1.6 is inverted. Verify independently.
- requireAck(await this.request(CMD.SET_WARMING,[enabled?1:0]));
+ // M225S firmware 1.6 acknowledged 0x16 01 without enabling warming.
+ // Test the same polarity as the verified status and full-program flags.
+ requireAck(await this.request(CMD.SET_WARMING,[enabled?0:1]));
  const after=await this.status();
  if(!canChangeWarming(after)||after.program!==before.program||after.sub!==before.sub||after.temp!==before.temp||after.keepWarm!==enabled||!(after.minutes===before.minutes||(before.mode===5&&after.mode===5&&after.minutes===before.minutes-1)))throw Object.assign(Error('Изменение автоподогрева не подтверждено. Проверьте дисплей прибора'),{actualState:after});
  return after;
