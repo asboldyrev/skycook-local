@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {CMD,frame,decodeFrame,parseStatus,encodeProgram,keyBytes,validate} from '../src/protocol.js';import {Session} from '../src/session.js';import {DemoTransport} from '../src/demo.js';
+const soup={program:7,temp:100,minutes:60,keepWarm:false};
+async function session(){const t=new DemoTransport();const s=new Session(t);await t.connect(b=>s.receive(b),()=>s.close());return {t,s};}
+test('frame and key',()=>{assert.deepEqual([...frame(4,CMD.STATUS)],[85,4,6,170]);assert.equal(decodeFrame(Uint8Array.of(0,4,6,170)),null);assert.equal(keyBytes('ffffffffffffffff').length,8);assert.throws(()=>keyBytes('abc'));});
+test('program bytes and limits',()=>{assert.deepEqual([...encodeProgram(soup)],[7,0,100,1,0,0,0,1]);assert.throws(()=>validate({...soup,temp:180}));assert.throws(()=>validate({...soup,minutes:481}));assert.throws(()=>validate({program:2,temp:150,minutes:121,keepWarm:false}));assert.throws(()=>validate({program:9,temp:40,minutes:6,keepWarm:false}));});
+test('unknown state rejected',()=>{assert.throws(()=>parseStatus(Uint8Array.of(1)));const b=new Uint8Array(16);b[8]=255;assert.throws(()=>parseStatus(b));});
+test('configure, start, stop in demo',async()=>{const {s}=await session();await s.login(keyBytes('ffffffffffffffff'));assert.equal((await s.configure(soup)).mode,1);assert.equal((await s.start(soup)).mode,5);assert.equal((await s.stop()).mode,0);});
+test('changed settings prevent start',async()=>{const {s}=await session();await s.configure(soup);await assert.rejects(s.start({...soup,minutes:61}));assert.equal((await s.status()).mode,1);});
+test('active program cannot be overwritten',async()=>{const {s}=await session();await s.configure(soup);await s.start(soup);await assert.rejects(s.configure(soup));});
+test('unrelated packets ignored; timeout',async()=>{const s=new Session({write:async()=>s.receive(frame(99,CMD.STATUS,[1]))});await assert.rejects(s.request(CMD.STATUS,[],15),/Нет ответа/);});
+test('disconnect rejects pending command',async()=>{const s=new Session({write:async()=>{}});const p=s.request(CMD.STATUS);s.close();await assert.rejects(p,/потеряно/);});
+test('readback mismatch blocks configure',async()=>{const {t,s}=await session();const old=t.write.bind(t);t.write=async b=>{await old(b);if(decodeFrame(b).cmd===CMD.SET)t.data[2]=99;};await assert.rejects(s.configure(soup),/не совпали/);});
