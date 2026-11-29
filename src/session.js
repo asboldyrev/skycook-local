@@ -1,4 +1,4 @@
-import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature,validateLiveTime} from './protocol.js';
+import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature,validateLiveTime,canChangeWarming} from './protocol.js';
 // Transport-independent request/reply engine. No automatic retries of writes.
 export class Session {
  constructor(transport,log=()=>{}){this.transport=transport;this.log=log;this.seq=0;this.pending=null;this.closed=false;}
@@ -26,6 +26,17 @@ export class Session {
  requireAck(await this.request(CMD.SET_COOK_TIME,[Math.floor(minutes/60),minutes%60]));
  const after=await this.status();
  if(after.mode!==5||!canChangeTemperature(after)||after.program!==before.program||after.sub!==before.sub||after.temp!==before.temp||after.keepWarm!==before.keepWarm||after.minutes!==minutes)throw Object.assign(Error('Изменение времени не подтверждено. Задано: '+after.minutes+' мин; поле таймера: '+after.timer+' мин. Проверьте дисплей прибора'),{actualState:after});
+ return after;
+ }
+ async changeWarming(enabled,expectedProgram){
+ const before=await this.status();
+ if(typeof enabled!=='boolean'||before.program!==expectedProgram||!canChangeWarming(before))throw Object.assign(Error('Изменение автоподогрева сейчас недоступно'),{actualState:before});
+ if(before.keepWarm===enabled)return before;
+ // ReadyForSky RMC22X SetWarming uses 1 for enable, 0 for disable.
+ // The status flag on M225S firmware 1.6 is inverted. Verify independently.
+ requireAck(await this.request(CMD.SET_WARMING,[enabled?1:0]));
+ const after=await this.status();
+ if(!canChangeWarming(after)||after.program!==before.program||after.sub!==before.sub||after.temp!==before.temp||after.keepWarm!==enabled||!(after.minutes===before.minutes||(before.mode===5&&after.mode===5&&after.minutes===before.minutes-1)))throw Object.assign(Error('Изменение автоподогрева не подтверждено. Проверьте дисплей прибора'),{actualState:after});
  return after;
  }
  async stop(){requireAck(await this.request(CMD.STOP));const after=await this.status();if(![0,1].includes(after.mode))throw Error('Остановка не подтверждена. Используйте кнопку отмены на приборе');return after;}
