@@ -1,4 +1,4 @@
-import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature,validateLiveTime,canChangeWarming,REHEAT_PROGRAM,isReheating} from './protocol.js';
+import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature,validateLiveTime,canChangeWarming,REHEAT_PROGRAM,isReheating,validateDelay} from './protocol.js';
 // Transport-independent request/reply engine. No automatic retries of writes.
 export class Session {
  constructor(transport,log=()=>{}){this.transport=transport;this.log=log;this.seq=0;this.pending=null;this.closed=false;}
@@ -36,6 +36,27 @@ export class Session {
  requireAck(await this.request(CMD.SET_WARMING,[enabled?1:0]));
  const after=await this.status();
  if(!canChangeWarming(after)||after.program!==before.program||after.sub!==before.sub||after.temp!==before.temp||after.keepWarm!==enabled||!(after.minutes===before.minutes||(before.mode===5&&after.mode===5&&after.minutes===before.minutes-1)))throw Object.assign(Error('Изменение автоподогрева не подтверждено. Проверьте дисплей прибора'),{actualState:after});
+ return after;
+ }
+ async startDelayed(d,getDelay,stillCurrent=()=>true){
+ // Validate before any write and configure with the already tested full-program command.
+ validateDelay(d.program,getDelay());
+ if(!stillCurrent())throw Error('Операция отменена');
+ await this.configure(d);
+ const before=await this.status();
+ if(!matches(before,d)||!stillCurrent())throw Object.assign(Error('Параметры изменились или операция отменена'),{actualState:before});
+ const minutes=validateDelay(d.program,getDelay());
+ const reply=await this.request(CMD.SET_DELAY,[Math.floor(minutes/60),minutes%60]);
+ // RMC22X APK describes a time response; some devices may acknowledge with one byte.
+ // Only the actual status readback can authorize START.
+ if(reply.length===1)requireAck(reply);
+ else if(reply.length!==2||reply[0]*60+reply[1]!==minutes||reply[1]>59)throw Error('Неожиданный ответ на установку отсрочки');
+ const selected=await this.status();
+ if(!matches(selected,d)||selected.mode!==1||selected.timer!==minutes)throw Object.assign(Error('Отсрочка не подтверждена. Запуск отменён. Поля времени: '+selected.minutes+' / '+selected.timer),{actualState:selected});
+ if(!stillCurrent())throw Error('Операция отменена');
+ requireAck(await this.request(CMD.START));
+ const after=await this.status();
+ if(after.mode!==2||after.program!==d.program||after.sub!==0||after.temp!==d.temp||after.keepWarm!==d.keepWarm||after.error||after.locked||![minutes,minutes-1].includes(after.timer)||after.timer<1)throw Object.assign(Error('Отложенный запуск не подтверждён. Проверьте прибор и при необходимости отмените вручную'),{actualState:after});
  return after;
  }
  async startReheat(stillCurrent=()=>true){

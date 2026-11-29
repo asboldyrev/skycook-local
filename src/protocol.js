@@ -2,7 +2,7 @@
 export const SERVICE='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 export const TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 export const RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SELECT_PROGRAM:9, SET_TEMPERATURE:0x0b, SET_COOK_TIME:0x0c, SET_WARMING:0x16, AUTH:255 });
+export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SELECT_PROGRAM:9, SET_TEMPERATURE:0x0b, SET_COOK_TIME:0x0c, SET_DELAY:0x14, SET_WARMING:0x16, AUTH:255 });
 // Program mapping from upstream; time limits from RMC-M225S manual.
 export const PROGRAMS=Object.freeze([
  [0,'Жарка',150,15,5,90,1], [1,'Рис / крупы',100,25,5,120,1],
@@ -17,9 +17,30 @@ export const isReheating=s=>!!s&&s.program===REHEAT_PROGRAM&&s.mode===6;
 export const STATES={0:'Ожидание',1:'Настройка программы',2:'Отложенный старт',3:'Нагрев',5:'Приготовление',6:'Подогрев'};
 // Cooking timer presentation depends on state, not the selected program.
 export function cookingTimer(s){
+ if(s?.mode===2)return {minutes:s.timer,label:'Таймер отсрочки',hint:'Поле времени прибора · экспериментально'};
  if(isReheating(s))return {minutes:s.timer,label:'Время разогрева',hint:'Прошло с начала разогрева · ч:мин'};
  if(!s||![3,5].includes(s.mode))return null;
  return {minutes:s.minutes,label:s.mode===3?'Время приготовления':'Осталось времени',hint:s.mode===3?'Предварительный нагрев · отсчёт ещё не начался':'По данным мультиварки · ч:мин'};
+}
+export const delayAllowed=program=>Number.isInteger(program)&&program>=1&&program<=9;
+export function validateDelay(program,minutes){
+ if(!delayAllowed(program))throw Error('Для этой программы отложенный старт недоступен');
+ if(!Number.isInteger(minutes)||minutes<1||minutes>1439)throw Error('Отсрочка должна быть от 1 минуты до 23:59');
+ return minutes;
+}
+// Return a concrete local date, not a repeating daily alarm.
+export function nextClockTarget(clock,now=new Date()){
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(clock))throw Error('Выберите время запуска');
+ const [h,m]=clock.split(':').map(Number);
+ const target=new Date(now);target.setHours(h,m,0,0);
+ if(target<=now){target.setDate(target.getDate()+1);target.setHours(h,m,0,0);}
+ if(target.getHours()!==h||target.getMinutes()!==m)throw Error('Выбранное местное время не существует из-за перевода часов');
+ return target;
+}
+export function delayUntil(target,now=new Date()){
+ const minutes=Math.ceil((target.getTime()-now.getTime())/60000);
+ if(!Number.isInteger(minutes)||minutes<1||minutes>1439)throw Error('Выбранное время вне допустимого интервала 1–1439 минут');
+ return minutes;
 }
 export const idle=s=>s && [0,1].includes(s.mode) && !s.error && !s.locked;
 export const active=s=>s && [2,3,5,6].includes(s.mode);
