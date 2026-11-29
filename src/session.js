@@ -44,13 +44,16 @@ export class Session {
  const before=await this.status();
  if(!idle(before)||!stillCurrent())throw Object.assign(Error('Прибор не готов или операция отменена'),{actualState:before});
  const minutes=validateDelay(d.program,getDelay());
- const reply=await this.request(CMD.SET,encodeProgram(d,minutes));
+ const reply=await this.request(CMD.SET,encodeProgram(d));
  if(reply.length!==1)throw Error('Неожиданный ответ на установку программы');
  const selected=await this.status();
- if(!matches(selected,d)||selected.mode!==1||selected.timer!==minutes)throw Object.assign(Error('Отсрочка не подтверждена. Запуск отменён. Поля времени: '+selected.minutes+' / '+selected.timer),{actualState:selected});
- // If the two times are equal, STATUS cannot distinguish an ignored delay
- // from a correctly configured delay on this firmware. Do not start.
- if(minutes===d.minutes)throw Object.assign(Error('Для проверки отсрочки выберите время, отличное от длительности приготовления'),{actualState:selected});
+ if(!matches(selected,d)||selected.mode!==1)throw Object.assign(Error('Параметры программы не подтверждены. Запуск отменён'),{actualState:selected});
+ if(!stillCurrent())throw Error('Операция отменена');
+ requireAck(await this.request(CMD.SET_DELAY,[Math.floor(minutes/60),minutes%60]));
+ const delay=await this.request(CMD.GET_DELAY);
+ if(delay.length!==2||delay[0]>23||delay[1]>59||delay[0]*60+delay[1]!==minutes)throw Object.assign(Error('Отсрочка не подтверждена. Запуск отменён. Ответ 0x15: '+hex(delay)),{actualState:selected});
+ const verified=await this.status();
+ if(!matches(verified,d)||verified.mode!==1)throw Object.assign(Error('Параметры изменились. Запуск отменён'),{actualState:verified});
  if(!stillCurrent())throw Error('Операция отменена');
  requireAck(await this.request(CMD.START));
  const after=await this.status();

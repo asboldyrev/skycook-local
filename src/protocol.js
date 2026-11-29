@@ -2,7 +2,7 @@
 export const SERVICE='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 export const TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 export const RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SELECT_PROGRAM:9, SET_TEMPERATURE:0x0b, SET_COOK_TIME:0x0c, SET_DELAY:0x14, SET_WARMING:0x16, AUTH:255 });
+export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SELECT_PROGRAM:9, SET_TEMPERATURE:0x0b, SET_COOK_TIME:0x0c, SET_DELAY:0x14, GET_DELAY:0x15, SET_WARMING:0x16, AUTH:255 });
 // Program mapping from upstream; time limits from RMC-M225S manual.
 export const PROGRAMS=Object.freeze([
  [0,'Жарка',150,15,5,90,1], [1,'Рис / крупы',100,25,5,120,1],
