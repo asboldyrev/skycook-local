@@ -39,20 +39,18 @@ export class Session {
  return after;
  }
  async startDelayed(d,getDelay,stillCurrent=()=>true){
- // Validate before any write and configure with the already tested full-program command.
- validateDelay(d.program,getDelay());
+ validateDelay(d.program,getDelay());encodeProgram(d);
  if(!stillCurrent())throw Error('Операция отменена');
- await this.configure(d);
  const before=await this.status();
- if(!matches(before,d)||!stillCurrent())throw Object.assign(Error('Параметры изменились или операция отменена'),{actualState:before});
+ if(!idle(before)||!stillCurrent())throw Object.assign(Error('Прибор не готов или операция отменена'),{actualState:before});
  const minutes=validateDelay(d.program,getDelay());
- const reply=await this.request(CMD.SET_DELAY,[Math.floor(minutes/60),minutes%60]);
- // RMC22X APK describes a time response; some devices may acknowledge with one byte.
- // Only the actual status readback can authorize START.
- if(reply.length===1)requireAck(reply);
- else if(reply.length!==2||reply[0]*60+reply[1]!==minutes||reply[1]>59)throw Error('Неожиданный ответ на установку отсрочки');
+ const reply=await this.request(CMD.SET,encodeProgram(d,minutes));
+ if(reply.length!==1)throw Error('Неожиданный ответ на установку программы');
  const selected=await this.status();
  if(!matches(selected,d)||selected.mode!==1||selected.timer!==minutes)throw Object.assign(Error('Отсрочка не подтверждена. Запуск отменён. Поля времени: '+selected.minutes+' / '+selected.timer),{actualState:selected});
+ // If the two times are equal, STATUS cannot distinguish an ignored delay
+ // from a correctly configured delay on this firmware. Do not start.
+ if(minutes===d.minutes)throw Object.assign(Error('Для проверки отсрочки выберите время, отличное от длительности приготовления'),{actualState:selected});
  if(!stillCurrent())throw Error('Операция отменена');
  requireAck(await this.request(CMD.START));
  const after=await this.status();
