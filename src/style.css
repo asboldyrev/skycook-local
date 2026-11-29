@@ -29,3 +29,5 @@ html,body,#app{height:100%;width:100%;margin:0;overflow:hidden}
 .program-settings .panel{margin-bottom:10px}
 .program-settings .large-stepper{margin:8px 0}
 .program-settings .start-button{margin-top:6px}
+
+.live-controls label{display:block;text-align:center;margin-top:12px}.live-controls .small{margin-top:12px;margin-bottom:0}
