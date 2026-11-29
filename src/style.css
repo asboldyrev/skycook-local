@@ -31,3 +31,5 @@ html,body,#app{height:100%;width:100%;margin:0;overflow:hidden}
 .program-settings .start-button{margin-top:6px}
 
 .live-controls label{display:block;text-align:center;margin-top:12px}.live-controls .small{margin-top:12px;margin-bottom:0}
+
+.device-timer{margin:16px 0;padding:14px 8px;border:1px solid var(--line);border-radius:16px;text-align:center}.device-timer strong{display:block;font-size:40px;line-height:1.2;font-variant-numeric:tabular-nums;margin:6px 0}.device-timer small{font-size:12px}
