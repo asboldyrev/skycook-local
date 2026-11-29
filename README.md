@@ -1,4 +1,4 @@
-# SkyCook Local 0.2.2
+# SkyCook Local 0.2.3
 
 Независимый экспериментальный контроллер REDMOND SkyCooker RMC-M225S для Android. Vue 3, Vite, Capacitor 7, @capacitor-community/bluetooth-le 7. Телефон соединяется напрямую по BLE, сервер, аккаунт и интернет для работы не требуются.
 

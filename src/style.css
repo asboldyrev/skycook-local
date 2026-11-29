@@ -18,3 +18,14 @@ html,body,#app{height:100%;width:100%;margin:0;overflow:hidden}
 .metrics strong,.metrics .small-metric{margin:0;font-size:25px;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
 .metrics .small-metric{font-size:19px}
 @media(max-width:360px){.mobile-content{padding-left:12px;padding-right:12px}.metrics{gap:5px}}
+
+/* Brand occupies its own row; connection badge aligns with the page title. */
+.mobile .app-header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand brand" "heading connection";align-items:center;gap:4px 10px}
+.app-header .eyebrow{grid-area:brand;margin:0}
+.app-header h1{grid-area:heading;min-width:0;overflow-wrap:break-word}
+.app-header .pill{grid-area:connection;justify-self:end;align-self:center}
+.program-settings .back{margin-bottom:6px}
+.program-settings .parameter{padding-top:15px;padding-bottom:15px}
+.program-settings .panel{margin-bottom:10px}
+.program-settings .large-stepper{margin:8px 0}
+.program-settings .start-button{margin-top:6px}
