@@ -16,7 +16,7 @@ export class Session {
  try{validateLiveTemperature(before,temp);}catch(e){e.actualState=before;throw e;}
  requireAck(await this.request(CMD.SET_TEMPERATURE,[temp]));
  const after=await this.status();
- if(!canChangeTemperature(after)||after.program!==before.program||after.sub!==before.sub||after.temp!==temp||after.keepWarm!==before.keepWarm||after.minutes!==before.minutes)throw Object.assign(Error('Изменение температуры не подтверждено. Проверьте дисплей прибора'),{actualState:after});
+ if(!canChangeTemperature(after)||after.program!==before.program||after.sub!==before.sub||after.temp!==temp||after.keepWarm!==before.keepWarm||!(after.minutes===before.minutes||(before.mode===5&&after.mode===5&&after.minutes===before.minutes-1)))throw Object.assign(Error('Изменение температуры не подтверждено. Проверьте дисплей прибора'),{actualState:after});
  return after;
  }
  async changeTime(minutes,expectedProgram){

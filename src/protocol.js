@@ -13,6 +13,11 @@ export const PROGRAMS=Object.freeze([
  [10,'Экспресс',100,30,30,30,1]
 ].map(([id,name,temp,minutes,min,max,step])=>Object.freeze({id,name,temp,minutes,min,max,step})));
 export const STATES={0:'Ожидание',1:'Настройка программы',2:'Отложенный старт',3:'Нагрев',5:'Приготовление',6:'Подогрев'};
+// Cooking timer presentation depends on state, not the selected program.
+export function cookingTimer(s){
+ if(!s||![3,5].includes(s.mode))return null;
+ return {minutes:s.minutes,label:s.mode===3?'Время приготовления':'Осталось времени',hint:s.mode===3?'Предварительный нагрев · отсчёт ещё не начался':'По данным мультиварки · ч:мин'};
+}
 export const idle=s=>s && [0,1].includes(s.mode) && !s.error && !s.locked;
 export const active=s=>s && [2,3,5,6].includes(s.mode);
 // Live temperature changes are limited to confirmed cooking states. The
