@@ -39,16 +39,41 @@ jobs:
           VITE_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - run: if [ ! -d android ]; then npm run android:init; fi
       - run: npx cap sync android
+      - name: Set Android version and persistent signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Configure repository secret ANDROID_DEBUG_KEYSTORE before building an installable update. See README."
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$HOME/.android"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey > /dev/null
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const file = 'android/app/build.gradle';
+          const source = fs.readFileSync(file, 'utf8');
+          const version = JSON.parse(fs.readFileSync('package.json','utf8')).version;
+          const code = 1000 + Number(process.env.GITHUB_RUN_NUMBER);
+          if (!Number.isSafeInteger(code) || code < 1001) throw Error('Invalid versionCode');
+          if (!/\bversionCode\s+\d+/.test(source) || !/\bversionName\s+["'][^"']+["']/.test(source)) throw Error('Android version fields not found');
+          fs.writeFileSync(file, source.replace(/\bversionCode\s+\d+/, 'versionCode '+code).replace(/\bversionName\s+["'][^"']+["']/, 'versionName "'+version+'"'));
+          NODE
       - run: bash gradlew assembleDebug
         working-directory: android
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk
       - name: Name APK by build
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/skycook-local-0.2.1-${BUILD_SHA:0:7}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/skycook-local-0.2.2-${BUILD_SHA:0:7}.apk"
         env:
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/upload-artifact@v4
         with:
-          name: skycook-local-0.2.1-${{ github.run_id }}
+          name: skycook-local-0.2.2-${{ github.run_id }}
           path: artifacts/*.apk
           if-no-files-found: error
