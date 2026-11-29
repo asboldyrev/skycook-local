@@ -1,4 +1,4 @@
-import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex} from './protocol.js';
+import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature} from './protocol.js';
 // Transport-independent request/reply engine. No automatic retries of writes.
 export class Session {
  constructor(transport,log=()=>{}){this.transport=transport;this.log=log;this.seq=0;this.pending=null;this.closed=false;}
@@ -10,5 +10,14 @@ export class Session {
  async configure(d){const before=await this.status();if(!idle(before))throw Error('Мультиварка не в режиме ожидания, заблокирована или сообщает об ошибке');const response=await this.request(CMD.SET,encodeProgram(d));if(response.length!==1)throw Error('Неожиданный ответ на установку программы'); // Some RMC-M200 firmware returns zero even on success; readback is authoritative.
  const state=await this.status();if(!matches(state,d)){const fields=[['program','Программа',d.program],['sub','Подрежим',0],['temp','Температура',d.temp],['minutes','Время (мин)',d.minutes],['keepWarm','Автоподогрев',d.keepWarm],['timer','Отложенный старт',0]];const differences=fields.filter(([k,,v])=>state[k]!==v).map(([k,label,v])=>`${label}: отправлено ${v}, получено ${state[k]}`);if(!idle(state))differences.push(`Состояние: ${state.mode}, блокировка: ${state.locked}, ошибка: ${state.error}`);const error=Error(`Параметры не совпали с ответом мультиварки. Запуск отменён. ${differences.join('; ')}`);error.actualState=state;throw error;}return state;}
  async start(d){const before=await this.status();if(!matches(before,d))throw Error('Параметры изменились. Примените программу снова');requireAck(await this.request(CMD.START));const after=await this.status();if(!active(after))throw Error('Запуск не подтверждён состоянием. Проверьте панель прибора');return after;}
+ async changeTemperature(temp,expectedProgram){
+ const before=await this.status();
+ if(before.program!==expectedProgram)throw Object.assign(Error('Программа изменилась. Проверьте состояние прибора'),{actualState:before});
+ try{validateLiveTemperature(before,temp);}catch(e){e.actualState=before;throw e;}
+ requireAck(await this.request(CMD.SET_TEMPERATURE,[temp]));
+ const after=await this.status();
+ if(!canChangeTemperature(after)||after.program!==before.program||after.sub!==before.sub||after.temp!==temp||after.keepWarm!==before.keepWarm||after.minutes!==before.minutes)throw Object.assign(Error('Изменение температуры не подтверждено. Проверьте дисплей прибора'),{actualState:after});
+ return after;
+ }
  async stop(){requireAck(await this.request(CMD.STOP));const after=await this.status();if(![0,1].includes(after.mode))throw Error('Остановка не подтверждена. Используйте кнопку отмены на приборе');return after;}
 }

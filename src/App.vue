@@ -4,17 +4,18 @@ import {Capacitor} from '@capacitor/core';
 import {NativeTransport} from './ble.js';
 import {DemoTransport} from './demo.js';
 import {Session} from './session.js';
-import {PROGRAMS,STATES,idle,active,keyBytes,validate,matches,CMD} from './protocol.js';
+import {PROGRAMS,STATES,idle,active,keyBytes,validate,matches,CMD,canChangeTemperature,validateLiveTemperature} from './protocol.js';
 const deviceList=ref([]), scanning=ref(false), busy=ref(false), connected=ref(false), demo=ref(false), status=ref(null), err=ref(''), notice=ref(''), version=ref(''), name=ref(''), logs=ref([]), lastRead=ref(''), armed=ref(false), advanced=ref(false), selected=ref(7), minutes=ref(60), temp=ref(100), warm=ref(false), deviceKey=ref(localStorage.getItem('r4s-key')||'ffffffffffffffff');
 let session, transport, scanTimer, pollTimer, generation=0, backgroundRead=null;
 const native=Capacitor.isNativePlatform();
+const liveTemp=ref(null), liveProgram=ref(null);
 const screen=ref('home'), build=import.meta.env.VITE_BUILD_SHA||'local';
 const remembered=ref(null), autoConnect=ref(localStorage.getItem('r4s-auto')==='true');
 try{remembered.value=JSON.parse(localStorage.getItem('r4s-device')||'null');}catch{}
 watch(autoConnect,v=>localStorage.setItem('r4s-auto',String(v)));
 const duration=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const icons=['♨','◈','⚙','◉','♧','▧','◒','♨','◍','◌','⚡'];
-function go(to){screen.value=to;err.value='';notice.value='';document.querySelector('.mobile-content')?.scrollTo(0,0);}
+function go(to){liveTemp.value=null;liveProgram.value=null;screen.value=to;err.value='';notice.value='';document.querySelector('.mobile-content')?.scrollTo(0,0);}
 function selectProgram(p){if(!editable.value)return;choose(p);go('program');}
 function forget(){remembered.value=null;localStorage.removeItem('r4s-device');}
 onMounted(()=>{if(native&&autoConnect.value&&remembered.value?.id)connect(remembered.value);});
@@ -28,8 +29,8 @@ function log(message){logs.value=[...logs.value,`${new Date().toLocaleTimeString
 function fail(e){err.value=e?.message||String(e);log(`Ошибка: ${err.value}`);}
 function disarm(){armed.value=false;notice.value='';}
 function choose(p){selected.value=p.id;minutes.value=p.minutes;temp.value=p.temp;warm.value=false;disarm();}
-function update(s){if(active(s)&&screen.value==='program')screen.value='home';status.value=s;lastRead.value=new Date().toLocaleTimeString();if(!matches(s,draft.value))armed.value=false;}
-function lost(){generation++;session?.close();session=null;connected.value=false;status.value=null;armed.value=false;clearInterval(pollTimer);lastRead.value='';notice.value='Связь потеряна. Приготовление может продолжаться — проверьте прибор.';}
+function update(s){if(!canChangeTemperature(s)||s.program!==liveProgram.value){liveTemp.value=null;liveProgram.value=null;}if(active(s)&&screen.value==='program')screen.value='home';status.value=s;lastRead.value=new Date().toLocaleTimeString();if(!matches(s,draft.value))armed.value=false;}
+function lost(){liveTemp.value=null;liveProgram.value=null;generation++;session?.close();session=null;connected.value=false;status.value=null;armed.value=false;clearInterval(pollTimer);lastRead.value='';notice.value='Связь потеряна. Приготовление может продолжаться — проверьте прибор.';}
 async function disconnect(){const t=transport;lost();transport=null;demo.value=false;version.value='';name.value='';try{await t?.disconnect();}catch(e){fail(e);}}
 async function stopScan(){clearTimeout(scanTimer);if(scanning.value){scanning.value=false;try{await NativeTransport.stopScan();}catch(e){fail(e);}}}
 async function scan(){err.value='';notice.value='';if(!native){err.value='Для реального BLE установите Android-приложение. В браузере доступна демонстрация.';return;}if(busy.value||connected.value||scanning.value)return;busy.value=true;deviceList.value=[];try{await NativeTransport.initialize();scanning.value=true;await NativeTransport.scan(d=>{if(!scanning.value)return;const i=deviceList.value.findIndex(x=>x.id===d.id);if(i>=0)deviceList.value[i]=d;else deviceList.value.push(d);});scanTimer=setTimeout(stopScan,15000);}catch(e){await stopScan();fail(e);}finally{busy.value=false;}}
@@ -38,6 +39,16 @@ async function operation(fn,silent=false){if(busy.value||!connected.value||!sess
 async function refresh(silent=false){if(!silent){await operation(async(s,token)=>{const state=await s.status();if(token===generation)update(state);});return;}if(busy.value||backgroundRead||!connected.value||!session)return;const token=generation;const s=session;backgroundRead=(async()=>{try{const state=await s.status();if(token===generation)update(state);}catch(e){if(token===generation){status.value=null;armed.value=false;fail(e);notice.value='Не удалось обновить состояние. Проверьте прибор.';}}})();try{await backgroundRead;}finally{backgroundRead=null;}}
 async function apply(){if(!editable.value||!valid.value)return;const d={...draft.value};disarm();await operation(async(s,token)=>{const state=await s.configure(d);if(token!==generation)return;update(state);armed.value=true;notice.value='Настройки прочитаны обратно. Сверьте их с дисплеем перед запуском.';});}
 async function start(){if(!editable.value||!valid.value)return;if(!window.confirm(`Начать: ${program.value.name}, ${temp.value} °C, ${minutes.value} мин? Убедитесь, что чаша и продукты на месте и вы рядом.`))return;const d={...draft.value};armed.value=false;await operation(async(s,token)=>{await s.configure(d);if(token!==generation)return;const state=await s.start(d);if(token===generation){update(state);screen.value='home';notice.value='Прибор подтвердил запуск.';}});}
+const liveEditable=computed(()=>connected.value&&!busy.value&&canChangeTemperature(status.value));
+const liveValid=computed(()=>{try{return liveTemp.value!==null&&liveProgram.value===status.value?.program&&validateLiveTemperature(status.value,liveTemp.value)===liveTemp.value;}catch{return false;}});
+function openLiveTemperature(){if(!liveEditable.value)return;liveTemp.value=status.value.temp;liveProgram.value=status.value.program;err.value='';notice.value='';}
+function closeLiveTemperature(){liveTemp.value=null;liveProgram.value=null;}
+async function saveLiveTemperature(){
+ if(!liveEditable.value||!liveValid.value)return;
+ const target=liveTemp.value, expected=liveProgram.value;
+ if(!window.confirm('Изменить температуру до '+target+' °C?'))return;
+ await operation(async(s,token)=>{const state=await s.changeTemperature(target,expected);if(token===generation){update(state);closeLiveTemperature();notice.value='Прибор подтвердил изменение температуры.';}});
+}
 async function stop(){if(!connected.value||busy.value)return;armed.value=false;await operation(async(s,token)=>{const state=await s.stop();if(token===generation){update(state);notice.value='Прибор подтвердил остановку.';}});}
 function adjust(delta){minutes.value=Math.min(program.value.max,Math.max(program.value.min,Number(minutes.value)+delta));disarm();}
 function adjustTemp(delta){temp.value=Math.min(180,Math.max(35,Number(temp.value)+delta));if(temp.value<80)warm.value=false;disarm();}
@@ -47,7 +58,7 @@ onUnmounted(cleanup);
 <template>
 <main class="shell mobile">
  <div class="mobile-content">
- <header class="app-header"><p class="eyebrow">SKYCOOK LOCAL · 0.2.4</p><h1>{{({home:'Мультиварка',catalog:'Программы',program:program.name,settings:'Настройки',diagnostics:'Диагностика',connection:'Подключение'})[screen]}}</h1><button class="pill" :class="{online:connected}" @click="go(connected?'home':'connection')"><i></i>{{demo?'Демо':connected?'На связи':'Нет связи'}}</button></header>
+ <header class="app-header"><p class="eyebrow">SKYCOOK LOCAL · 0.3.0</p><h1>{{({home:'Мультиварка',catalog:'Программы',program:program.name,settings:'Настройки',diagnostics:'Диагностика',connection:'Подключение'})[screen]}}</h1><button class="pill" :class="{online:connected}" @click="go(connected?'home':'connection')"><i></i>{{demo?'Демо':connected?'На связи':'Нет связи'}}</button></header>
  <div v-if="demo" class="demo-banner">Демонстрационный режим · без нагрева</div>
  <section v-if="screen==='home'">
   <div class="panel hero"><div class="hero-icon" aria-hidden="true">♨</div><p class="eyebrow">REDMOND RMC-M225S</p><h2>{{connected?(status?title:'Нет данных'):'Не подключена'}}</h2><p v-if="connected&&status" class="muted">{{active(status)?PROGRAMS[status.program]?.name:'Готовность зависит от состояния прибора'}}</p>
@@ -58,7 +69,10 @@ onUnmounted(cleanup);
    <button v-if="connected" class="text-button wide" :disabled="busy" @click="refresh()">Обновить состояние</button>
   </div>
   <button v-if="connected&&status&&!active(status)" class="action-card" :disabled="!editable" @click="go('catalog')"><span class="action-icon">♨</span><span><strong>Приготовить</strong><small>Выбрать программу</small></span><span class="chevron">›</span></button>
-  <div v-if="connected&&status&&active(status)" class="panel"><h2>Приготовление</h2><p class="muted">Время показано как заданное, не как остаток. Изменение параметров во время готовки появится после проверки протокола.</p></div>
+  <div v-if="connected&&status&&active(status)" class="panel live-controls"><h2>Мастершеф Лайт</h2>
+   <template v-if="liveTemp===null"><button class="secondary wide" :disabled="!liveEditable" @click="openLiveTemperature">Изменить температуру</button></template>
+   <template v-else><label for="live-temp">Новая температура, °C</label><div class="large-stepper"><button :disabled="!liveEditable||liveTemp<=35" @click="liveTemp=Math.max(35,Number(liveTemp)-1)">−</button><input id="live-temp" type="number" min="35" max="180" step="1" v-model.number="liveTemp" :disabled="!liveEditable"><button :disabled="!liveEditable||liveTemp>=180" @click="liveTemp=Math.min(180,Number(liveTemp)+1)">+</button></div><p v-if="!liveValid" class="alert">Проверьте температуру, длительность и автоподогрев.</p><button class="primary wide" :disabled="!liveEditable||!liveValid" @click="saveLiveTemperature">Применить температуру</button><button class="text-button wide" :disabled="busy" @click="closeLiveTemperature">Отмена</button></template>
+   <p class="small muted">Время показано как заданное, не как остаток. Изменение времени и автоподогрева пока недоступно.</p></div>
   <p v-if="connected&&!status" class="alert">Состояние неизвестно. При необходимости остановите прибор вручную.</p>
  </section>
  <section v-else-if="screen==='catalog'"><button class="text-button back" @click="go('home')">‹ На главную</button><div class="catalog"><button v-for="p in PROGRAMS" :key="p.id" class="action-card" :disabled="!editable||p.id===10" @click="selectProgram(p)"><span class="action-icon">{{icons[p.id]}}</span><span><strong>{{p.name}}</strong><small>{{p.id===10?'Пока недоступно':p.temp+' °C · '+duration(p.minutes)}}</small></span><span class="chevron">›</span></button></div></section>
@@ -69,7 +83,7 @@ onUnmounted(cleanup);
   <p v-if="!valid" class="alert">Проверьте время, температуру и автоподогрев.</p><button class="primary wide start-button" :disabled="!editable||!valid" @click="start">{{busy?'Выполняется…':'Начать приготовление'}}</button><p class="small muted center">Приложение проверит настройки прибора перед запуском.</p>
  </section>
  <section v-else-if="screen==='connection'"><button class="text-button back" @click="go('home')">‹ На главную</button><div class="panel"><h2>Bluetooth</h2><p>При первом сопряжении удерживайте «+» на приборе до трёх сигналов. Закройте фирменное приложение.</p><button v-if="remembered&&!connected" class="primary wide" :disabled="busy||scanning" @click="connect(remembered)">Подключить сохранённый прибор</button><button class="secondary wide" :disabled="busy||scanning||connected" @click="scan">{{scanning?'Поиск…':'Найти мультиварку'}}</button><button v-if="scanning" class="text-button wide" @click="stopScan">Остановить поиск</button><div v-for="d in deviceList" :key="d.id" class="device"><div><strong>{{d.name}}</strong><small>{{d.id}} · {{d.rssi??'—'}} dBm</small></div><button class="secondary" :disabled="busy||connected" @click="connect(d)">Подключить</button></div><button class="text-button wide" @click="go('settings')">Настройки сопряжения</button></div></section>
- <section v-else-if="screen==='settings'"><div class="panel"><h2>Подключение</h2><label class="toggle-row"><span><strong>Автоподключение</strong><small>При открытии приложения</small></span><input type="checkbox" v-model="autoConnect"></label><p v-if="remembered" class="small muted">{{remembered.name}} · {{remembered.id}}</p><button class="secondary wide" :disabled="busy||connected||!remembered" @click="forget">Забыть прибор</button><button v-if="connected" class="secondary wide" :disabled="busy" @click="disconnect">Отключиться</button><label class="key-label">Ключ сопряжения (16 HEX)<input v-model.trim="deviceKey" :disabled="connected||busy" type="password" maxlength="16" autocomplete="off" spellcheck="false"></label><button class="text-button wide" :disabled="busy||connected" @click="connect({name:'Виртуальная мультиварка'},true)">Демонстрационный режим</button></div><button class="action-card" @click="go('diagnostics')"><span><strong>Диагностика Bluetooth</strong><small>Журнал команд и информация</small></span><span class="chevron">›</span></button><div class="panel"><h2>О приложении</h2><p>Версия 0.2.4 · {{build.slice(0,7)}}</p><p class="small muted">Локальное управление, без облака.</p></div></section>
+ <section v-else-if="screen==='settings'"><div class="panel"><h2>Подключение</h2><label class="toggle-row"><span><strong>Автоподключение</strong><small>При открытии приложения</small></span><input type="checkbox" v-model="autoConnect"></label><p v-if="remembered" class="small muted">{{remembered.name}} · {{remembered.id}}</p><button class="secondary wide" :disabled="busy||connected||!remembered" @click="forget">Забыть прибор</button><button v-if="connected" class="secondary wide" :disabled="busy" @click="disconnect">Отключиться</button><label class="key-label">Ключ сопряжения (16 HEX)<input v-model.trim="deviceKey" :disabled="connected||busy" type="password" maxlength="16" autocomplete="off" spellcheck="false"></label><button class="text-button wide" :disabled="busy||connected" @click="connect({name:'Виртуальная мультиварка'},true)">Демонстрационный режим</button></div><button class="action-card" @click="go('diagnostics')"><span><strong>Диагностика Bluetooth</strong><small>Журнал команд и информация</small></span><span class="chevron">›</span></button><div class="panel"><h2>О приложении</h2><p>Версия 0.3.0 · {{build.slice(0,7)}}</p><p class="small muted">Локальное управление, без облака.</p></div></section>
  <section v-else-if="screen==='diagnostics'"><button class="text-button back" @click="go('settings')">‹ Настройки</button><div class="panel"><h2>Информация</h2><p class="build-details">Сборка: {{build}}<br>Прошивка: {{version||'—'}}<br>Последний ответ: {{lastRead||'—'}}</p><h2>Журнал Bluetooth</h2><p class="small muted">Ключ авторизации скрыт.</p><textarea readonly :value="logs.join('\n')" rows="16" aria-label="Журнал Bluetooth"></textarea><button class="secondary wide" @click="logs=[]">Очистить</button></div></section>
  <p v-if="err" class="alert" role="alert">{{err}}</p><p v-if="notice" class="message" role="status">{{notice}}</p>
  <footer>Используйте прибор под присмотром.</footer>

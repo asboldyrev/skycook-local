@@ -2,7 +2,7 @@
 export const SERVICE='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 export const TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 export const RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, AUTH:255 });
+export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SET_TEMPERATURE:0x0b, AUTH:255 });
 // Program mapping from upstream; time limits from RMC-M225S manual.
 export const PROGRAMS=Object.freeze([
  [0,'Жарка',150,15,5,90,1], [1,'Рис / крупы',100,25,5,120,1],
@@ -15,6 +15,16 @@ export const PROGRAMS=Object.freeze([
 export const STATES={0:'Ожидание',1:'Настройка программы',2:'Отложенный старт',3:'Нагрев',5:'Приготовление',6:'Подогрев'};
 export const idle=s=>s && [0,1].includes(s.mode) && !s.error && !s.locked;
 export const active=s=>s && [2,3,5,6].includes(s.mode);
+// Live temperature changes are limited to confirmed cooking states. The
+// current program and its original duration must remain within safe limits.
+export const canChangeTemperature=s=>!!s&&[3,5].includes(s.mode)&&!s.locked&&!s.error&&s.program!==10&&!!PROGRAMS[s.program];
+export function validateLiveTemperature(s,temp){
+ if(!canChangeTemperature(s))throw Error('Изменение температуры сейчас недоступно');
+ if(!Number.isInteger(temp)||temp<35||temp>180)throw Error('Температура должна быть от 35 до 180 °C');
+ if(temp>130&&s.minutes>120)throw Error('При температуре выше 130 °C время программы не должно превышать 2 часа');
+ if(temp<80&&s.keepWarm)throw Error('При включённом автоподогреве температура ниже 80 °C недоступна');
+ return temp;
+}
 export const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(' ');
 export function keyBytes(key){if(!/^[0-9a-f]{16}$/i.test(key)) throw Error('Ключ должен содержать 16 HEX-символов');return Uint8Array.from(key.match(/../g),x=>parseInt(x,16));}
 export function frame(seq,cmd,data=[]){return Uint8Array.of(0x55,seq,cmd,...data,0xaa);}
