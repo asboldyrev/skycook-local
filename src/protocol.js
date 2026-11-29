@@ -12,6 +12,8 @@ export const PROGRAMS=Object.freeze([
  [8,'Молочная каша',100,30,5,90,1], [9,'Йогурт',40,480,5,720,5],
  [10,'Экспресс',100,30,30,30,1]
 ].map(([id,name,temp,minutes,min,max,step])=>Object.freeze({id,name,temp,minutes,min,max,step})));
+export const REHEAT_PROGRAM=0x0b;
+export const isReheating=s=>!!s&&s.program===REHEAT_PROGRAM&&s.mode===6;
 export const STATES={0:'Ожидание',1:'Настройка программы',2:'Отложенный старт',3:'Нагрев',5:'Приготовление',6:'Подогрев'};
 // Cooking timer presentation depends on state, not the selected program.
 export function cookingTimer(s){
@@ -42,7 +44,7 @@ export const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join
 export function keyBytes(key){if(!/^[0-9a-f]{16}$/i.test(key)) throw Error('Ключ должен содержать 16 HEX-символов');return Uint8Array.from(key.match(/../g),x=>parseInt(x,16));}
 export function frame(seq,cmd,data=[]){return Uint8Array.of(0x55,seq,cmd,...data,0xaa);}
 export function decodeFrame(bytes){if(bytes.length<4||bytes[0]!==0x55||bytes.at(-1)!==0xaa) return null;return {seq:bytes[1],cmd:bytes[2],data:bytes.slice(3,-1)};}
-export function parseStatus(d){if(d.length!==16)throw Error(`Неизвестный формат состояния: ${d.length} байт`);if(!PROGRAMS[d[0]]||![0,1,2,3].includes(d[1])||![0,1].includes(d[7])||!(d[8] in STATES)||d[4]>59||d[6]>59||![0,1].includes(d[9])||![0,1].includes(d[10]))throw Error('Неизвестные значения состояния');return {program:d[0],sub:d[1],temp:d[2],minutes:d[3]*60+d[4],timer:d[5]*60+d[6],keepWarm:d[0]!==9&&d[0]!==10&&d[2]>=80&&d[7]===0,mode:d[8],locked:!!d[9],sound:!!d[10],error:d[14]|d[15]<<8};}
+export function parseStatus(d){if(d.length!==16)throw Error(`Неизвестный формат состояния: ${d.length} байт`);if((!PROGRAMS[d[0]]&&!(d[0]===REHEAT_PROGRAM&&d[8]===6))||![0,1,2,3].includes(d[1])||![0,1].includes(d[7])||!(d[8] in STATES)||d[4]>59||d[6]>59||![0,1].includes(d[9])||![0,1].includes(d[10]))throw Error('Неизвестные значения состояния');return {program:d[0],sub:d[1],temp:d[2],minutes:d[3]*60+d[4],timer:d[5]*60+d[6],keepWarm:d[0]!==REHEAT_PROGRAM&&d[0]!==9&&d[0]!==10&&d[2]>=80&&d[7]===0,mode:d[8],locked:!!d[9],sound:!!d[10],error:d[14]|d[15]<<8};}
 export function validate(d){const p=PROGRAMS[d.program];if(!p||!Number.isInteger(d.program)||p.id===10)throw Error('Экспресс пока не поддерживается для запуска');if(!Number.isInteger(d.temp)||(p.id===2?(d.temp<35||d.temp>180):d.temp!==p.temp))throw Error('Недопустимая температура');if(!Number.isInteger(d.minutes)||d.minutes<p.min||d.minutes>p.max||d.minutes%p.step!==0||(p.id===2&&d.temp>130&&d.minutes>120))throw Error('Недопустимое время приготовления');if(typeof d.keepWarm!=='boolean'||(d.keepWarm&&(d.temp<80||d.program===9)))throw Error('Автоподогрев недоступен при этой температуре');return p;}
 export function encodeProgram(d){validate(d);return Uint8Array.of(d.program,0,d.temp,Math.floor(d.minutes/60),d.minutes%60,0,0,d.program===9||d.temp<80||d.keepWarm?0:1);}
 export function matches(s,d){return idle(s)&&s.program===d.program&&s.sub===0&&s.temp===d.temp&&s.minutes===d.minutes&&s.keepWarm===d.keepWarm;}
