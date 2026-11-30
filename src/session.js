@@ -1,4 +1,4 @@
-import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature,validateLiveTime,canChangeWarming,REHEAT_PROGRAM,isReheating,validateDelay} from './protocol.js';
+import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature,validateLiveTime,canChangeWarming,REHEAT_PROGRAM,isReheating,validateDelay,deviceFault} from './protocol.js';
 // Transport-independent request/reply engine. No automatic retries of writes.
 export class Session {
  constructor(transport,log=()=>{}){this.transport=transport;this.log=log;this.seq=0;this.pending=null;this.closed=false;}
@@ -10,7 +10,7 @@ export class Session {
  async changeLock(enabled){
  if(typeof enabled!=='boolean')throw Error('Недопустимое значение блокировки');
  const before=await this.status();
- if(![0,1].includes(before.mode)||before.error)throw Object.assign(Error('Изменение блокировки доступно только в ожидании'),{actualState:before});
+ if(![0,1].includes(before.mode)||deviceFault(before))throw Object.assign(Error('Изменение блокировки доступно только в ожидании'),{actualState:before});
  if(before.locked===enabled)return before;
  const ack=await this.request(CMD.SET_LOCK,[enabled?1:0]);
  const after=await this.status();
@@ -19,7 +19,7 @@ export class Session {
  }
  async configure(d){const before=await this.status();if(!idle(before))throw Error('Мультиварка не в режиме ожидания, заблокирована или сообщает об ошибке');const response=await this.request(CMD.SET,encodeProgram(d));if(response.length!==1)throw Error('Неожиданный ответ на установку программы'); // Some RMC-M200 firmware returns zero even on success; readback is authoritative.
  const state=await this.status();if(!matches(state,d)){const fields=[['program','Программа',d.program],['sub','Подрежим',0],['temp','Температура',d.temp],['minutes','Время (мин)',d.minutes],['keepWarm','Автоподогрев',d.keepWarm]];const differences=fields.filter(([k,,v])=>state[k]!==v).map(([k,label,v])=>`${label}: отправлено ${v}, получено ${state[k]}`);if(!idle(state))differences.push(`Состояние: ${state.mode}, блокировка: ${state.locked}, ошибка: ${state.error}`);const error=Error(`Параметры не совпали с ответом мультиварки. Запуск отменён. ${differences.join('; ')}`);error.actualState=state;throw error;}return state;}
- async start(d){const before=await this.status();if(!matches(before,d))throw Error('Параметры изменились. Примените программу снова');requireAck(await this.request(CMD.START));const after=await this.status();if(!active(after))throw Error('Запуск не подтверждён состоянием. Проверьте панель прибора');return after;}
+ async start(d){const before=await this.status();if(!matches(before,d))throw Error('Параметры изменились. Примените программу снова');requireAck(await this.request(CMD.START));const after=await this.status();if(!active(after)||deviceFault(after))throw Error('Запуск не подтверждён состоянием. Проверьте панель прибора');return after;}
  async changeTemperature(temp,expectedProgram){
  const before=await this.status();
  if(before.program!==expectedProgram)throw Object.assign(Error('Программа изменилась. Проверьте состояние прибора'),{actualState:before});
@@ -67,7 +67,7 @@ export class Session {
  if(!stillCurrent())throw Error('Операция отменена');
  requireAck(await this.request(CMD.START));
  const after=await this.status();
- if(after.mode!==2||after.program!==d.program||after.sub!==0||after.temp!==d.temp||after.keepWarm!==d.keepWarm||after.error||after.locked||![minutes,minutes-1].includes(after.timer)||after.timer<1)throw Object.assign(Error('Отложенный запуск не подтверждён. Проверьте прибор и при необходимости отмените вручную'),{actualState:after});
+ if(after.mode!==2||after.program!==d.program||after.sub!==0||after.temp!==d.temp||after.keepWarm!==d.keepWarm||deviceFault(after)||after.locked||![minutes,minutes-1].includes(after.timer)||after.timer<1)throw Object.assign(Error('Отложенный запуск не подтверждён. Проверьте прибор и при необходимости отмените вручную'),{actualState:after});
  return after;
  }
  async startExpress(stillCurrent=()=>true){
@@ -75,7 +75,7 @@ export class Session {
  if(!idle(before)||!stillCurrent())throw Object.assign(Error('Прибор не готов'),{actualState:before});
  requireAck(await this.request(CMD.SELECT_PROGRAM,[10]));
  const selected=await this.status();
- const valid=s=>s.program===10&&s.sub===0&&!s.error&&!s.locked&&!s.keepWarm;
+ const valid=s=>s.program===10&&s.sub===0&&!deviceFault(s)&&!s.locked&&!s.keepWarm;
  if(valid(selected)&&[3,5].includes(selected.mode))return selected;
  if(!valid(selected)||selected.mode!==1||!stillCurrent())throw Object.assign(Error('Выбор Экспресса не подтверждён. Запуск отменён'),{actualState:selected});
  requireAck(await this.request(CMD.START));
@@ -90,12 +90,12 @@ export class Session {
  requireAck(await this.request(CMD.SELECT_PROGRAM,[REHEAT_PROGRAM]));
  const selected=await this.status();
  // Do not send START if selection itself started the heating mode.
- if(isReheating(selected)&&selected.temp===70&&!selected.error&&!selected.locked)return selected;
+ if(isReheating(selected)&&selected.temp===70&&!deviceFault(selected)&&!selected.locked)return selected;
  if(!idle(selected)||selected.mode!==1||selected.program!==REHEAT_PROGRAM||selected.sub!==0||selected.temp!==70||selected.keepWarm)throw Object.assign(Error('Выбор разогрева не подтверждён. Запуск отменён'),{actualState:selected});
  if(!stillCurrent())throw Error('Операция отменена');
  requireAck(await this.request(CMD.START));
  const after=await this.status();
- if(!isReheating(after)||after.temp!==70||after.error||after.locked)throw Object.assign(Error('Запуск разогрева не подтверждён. Проверьте дисплей прибора'),{actualState:after});
+ if(!isReheating(after)||after.temp!==70||deviceFault(after)||after.locked)throw Object.assign(Error('Запуск разогрева не подтверждён. Проверьте дисплей прибора'),{actualState:after});
  return after;
  }
  async stop(){requireAck(await this.request(CMD.STOP));const after=await this.status();if(![0,1].includes(after.mode))throw Error('Остановка не подтверждена. Используйте кнопку отмены на приборе');return after;}
