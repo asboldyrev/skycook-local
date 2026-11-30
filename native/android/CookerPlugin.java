@@ -10,7 +10,7 @@ public class CookerPlugin extends Plugin {
  static CookerPlugin current;
  final Handler h=new Handler(Looper.getMainLooper());
  @Override public void load(){current=this;}
- static void lost(){if(current!=null)current.notifyListeners("lost",new JSObject(),true);}
+ static void lost(){if(current!=null)current.notifyListeners("lost",new JSObject(),false);}
  @PluginMethod public void notificationPermission(PluginCall c){if(Build.VERSION.SDK_INT<33||getPermissionState("notifications")==PermissionState.GRANTED)c.resolve();else requestPermissionForAlias("notifications",c,"permissionResult");}
  @PermissionCallback private void permissionResult(PluginCall c){c.resolve();}
  @PluginMethod public void connect(PluginCall c){String id=c.getString("id");if(id==null){c.reject("Нет адреса");return;}h.post(()->{try{getContext().startForegroundService(new Intent(getContext(),CookerService.class));waitService(c,id,0);}catch(Exception e){c.reject(e.toString());}});}
