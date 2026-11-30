@@ -12,7 +12,7 @@ const native=Capacitor.isNativePlatform();
 const copyFeedback=ref('');
 const eventNotifications=ref(localStorage.getItem('skycook-events')!=='false');
 watch(eventNotifications,v=>{localStorage.setItem('skycook-events',String(v));transport?.settings?.(v).catch(fail);});
-function visible(){if(!document.hidden&&connected.value)refresh(true);}
+function visible(){if(!document.hidden&&connected.value){status.value=null;armed.value=false;refresh(true);}}
 onMounted(()=>document.addEventListener('visibilitychange',visible));
 onUnmounted(()=>document.removeEventListener('visibilitychange',visible));
 async function copyLogs(){const snapshot=logs.value.join('\n');if(!snapshot)return;try{if(!navigator.clipboard?.writeText)throw Error('Clipboard API unavailable');await navigator.clipboard.writeText(snapshot);copyFeedback.value='Журнал скопирован';return;}catch{}const field=document.createElement('textarea');field.value=snapshot;field.setAttribute('readonly','');field.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none';document.body.appendChild(field);try{field.select();field.setSelectionRange(0,snapshot.length);copyFeedback.value=document.execCommand('copy')?'Журнал скопирован':'Не удалось скопировать журнал';}catch{copyFeedback.value='Не удалось скопировать журнал';}finally{field.remove();}}
