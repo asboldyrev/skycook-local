@@ -2,7 +2,7 @@
 export const SERVICE='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 export const TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 export const RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SELECT_PROGRAM:9, SET_TEMPERATURE:0x0b, SET_COOK_TIME:0x0c, SET_DELAY:0x14, GET_DELAY:0x15, SET_WARMING:0x16, SET_LOCK:0x3e, GET_LOCK:0x3f, AUTH:255 });
+export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SELECT_PROGRAM:9, SET_TEMPERATURE:0x0b, SET_COOK_TIME:0x0c, SET_DELAY:0x14, GET_DELAY:0x15, SET_WARMING:0x16, SET_SOUND:0x3c, GET_SOUND:0x3d, SET_LOCK:0x3e, GET_LOCK:0x3f, AUTH:255 });
 // Program mapping from upstream; time limits from RMC-M225S manual.
 export const PROGRAMS=Object.freeze([
  [0,'Жарка',150,15,5,90,1], [1,'Рис / крупы',100,25,5,120,1],
@@ -80,3 +80,6 @@ export function validate(d){const p=PROGRAMS[d.program];if(!p||!Number.isInteger
 export function encodeProgram(d,delay=0){validate(d);if(delay!==0)validateDelay(d.program,delay);return Uint8Array.of(d.program,0,d.temp,Math.floor(d.minutes/60),d.minutes%60,Math.floor(delay/60),delay%60,d.keepWarm?1:0);}
 export function matches(s,d){return idle(s)&&s.program===d.program&&s.sub===0&&s.temp===d.temp&&s.minutes===d.minutes&&s.keepWarm===d.keepWarm;}
 export function requireAck(data){if(data.length!==1||data[0]===0)throw Error('Мультиварка не подтвердила команду');}
+
+export function localClock(now=new Date()){return String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');}
+export function intervalMinutes(value){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))throw Error('Введите интервал ЧЧ:ММ');const [h,m]=value.split(':').map(Number);return h*60+m;}
