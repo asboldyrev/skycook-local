@@ -100,3 +100,49 @@ html,body,#app{height:100%;width:100%;margin:0;overflow:hidden}
 .redesign .dial-ring-active{border:0;background:conic-gradient(from 0deg,currentColor,color-mix(in srgb,currentColor 32%,var(--bg)),currentColor);padding:clamp(8px,3.8vw,14px);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:skycook-ring-turn 8s linear infinite}
 @keyframes skycook-ring-turn{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.redesign .dial-ring-active{animation:none}}
+
+/* Refined v3 surfaces, compact controls and accessible confirmations. */
+.redesign .app-header{flex-wrap:nowrap;gap:6px}
+.redesign .app-header .pill{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:0 10px}
+.redesign .header-actions{flex:none;gap:4px}
+.redesign .header-actions .iconbtn{width:44px;min-height:44px}
+.redesign .hero{padding-top:2px}
+.redesign .state-dial{width:min(220px,60vw);margin:8px auto 12px}
+.redesign .master-entry>button{display:flex;align-items:center;justify-content:space-between}
+.redesign .master-entry>button span{font-size:24px}
+.redesign .overlay{position:absolute;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:30}
+.redesign{position:relative}
+.redesign .bottom-sheet{width:100%;max-height:88%;overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--ink);border-radius:28px 28px 0 0;padding:16px 20px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #0002}
+.redesign .bottom-sheet:before,.redesign .sheet-visible:before{content:'';display:block;width:36px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 12px}
+.redesign .sheet-heading{display:flex;align-items:center;justify-content:space-between}
+.redesign .sheet-heading h2{font:600 23px Georgia,serif}
+.redesign .sheet-visible{margin-top:calc(14px + env(safe-area-inset-top));border-radius:28px 28px 0 0;background:var(--surface);padding-top:10px;box-shadow:0 -4px 24px #0001}
+.redesign .sheet-visible .app-header{position:sticky;top:-10px;background:var(--surface);z-index:5;padding:6px 0}
+.redesign .sheet-visible .panel{background:var(--bg);padding:14px}
+.redesign .confirm-overlay{align-items:center;padding:20px;z-index:50}
+.redesign .confirm-card{width:100%;max-width:380px;background:var(--surface);color:var(--ink);border-radius:24px;padding:20px;box-shadow:0 12px 40px #0003}
+.redesign .confirm-card p{margin:12px 0 18px;font-size:15px}
+.redesign .confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.redesign .parameter-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
+.redesign .parameter-grid .panel{min-width:0;padding:12px 6px}
+.redesign .parameter-grid .big-value{font-size:30px}
+.redesign .parameter-grid .large-stepper{gap:4px}
+.redesign .parameter-grid .large-stepper button{width:36px;min-height:44px;padding:0;flex-shrink:0}
+.redesign .parameter-grid .large-stepper input{width:52px;min-width:0;padding:6px 2px}
+.redesign .program-favorite{display:flex;justify-content:flex-end;margin-bottom:8px}
+.redesign .preset-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:8px 0;text-align:left}
+.redesign .preset-top{display:flex;align-items:center;gap:6px}
+.redesign .preset-name{flex:1;min-width:0;text-align:left;color:var(--ink);padding-left:0;overflow-wrap:anywhere}
+.redesign .preset-delete{white-space:nowrap;flex:none;font-size:13px;min-height:44px;padding:8px 10px}
+.redesign .preset-card small{padding-bottom:4px}
+.redesign .preset-editor summary{padding:10px 0}
+.redesign .preset-editor label{display:block}
+.redesign .preset-editor small{margin-top:8px}
+.redesign .saved-preset{color:var(--emerald);border:1px solid var(--line);border-radius:12px;padding:10px;margin:12px 0;font-weight:600}
+.redesign .fault-card{text-align:left;color:var(--ink);border:1px solid var(--line);background:var(--surface);padding:16px;border-radius:16px;margin:12px 0}
+.redesign .fault-class{color:var(--ruby);font-size:12px;text-transform:uppercase;font-weight:700;letter-spacing:.04em}
+.redesign .fault-card h2{margin:6px 0 12px;font-size:20px}
+.redesign .fault-card h3{margin:14px 0 4px;font-size:14px}
+.redesign .fault-card p{font-size:14px}
+.redesign .locked-banner{padding:12px;border:1px solid var(--violet);border-radius:12px;color:var(--violet);background:var(--surface);margin:10px 0}
+@media(max-width:360px){.redesign .header-actions .iconbtn{width:40px}.redesign .header-actions{gap:2px}.redesign .app-header .pill{padding:0 6px;font-size:11px}.redesign .parameter-grid{grid-template-columns:1fr}}
