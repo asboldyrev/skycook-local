@@ -46,7 +46,7 @@ function log(message){logs.value=[...logs.value,`${new Date().toLocaleTimeString
 function fail(e){err.value=e?.message||String(e);log(`Ошибка: ${err.value}`);}
 function disarm(){armed.value=false;notice.value='';}
 function choose(p){presetId.value=null;presetName.value='';delayMode.value='off';selected.value=p.id;minutes.value=p.minutes;temp.value=p.temp;warm.value=false;disarm();}
-function update(s){if(!canChangeTemperature(s)||s.program!==liveProgram.value){liveTemp.value=null;liveTime.value=null;liveProgram.value=null;}if(active(s)&&screen.value==='program')screen.value='home';status.value=s;lastRead.value=new Date().toLocaleTimeString();if(!matches(s,draft.value))armed.value=false;}
+function update(s){if(!canChangeTemperature(s)||s.program!==liveProgram.value){liveTemp.value=null;liveTime.value=null;liveProgram.value=null;}status.value=s;lastRead.value=new Date().toLocaleTimeString();if(!matches(s,draft.value))armed.value=false;}
 function lost(){liveTemp.value=null;liveTime.value=null;liveProgram.value=null;generation++;session?.close();session=null;connected.value=false;status.value=null;armed.value=false;clearInterval(pollTimer);lastRead.value='';notice.value='Связь потеряна. Приготовление может продолжаться — проверьте прибор.';}
 async function disconnect(){const t=transport;lost();transport=null;demo.value=false;version.value='';name.value='';try{await t?.disconnect();}catch(e){fail(e);}}
 async function stopScan(){clearTimeout(scanTimer);if(scanning.value){scanning.value=false;try{await NativeTransport.stopScan();}catch(e){fail(e);}}}
