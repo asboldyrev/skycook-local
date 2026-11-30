@@ -68,3 +68,5 @@ test('express uses selection and start without setting parameters',async()=>{con
 test('express unexpected selection prevents start',async()=>{const {t,s}=await session();const old=t.write.bind(t);t.write=async b=>{await old(b);if(decodeFrame(b).cmd===9)t.data[2]=99;};await assert.rejects(s.startExpress(),/Запуск отменён/);assert.equal((await s.status()).mode,1);});
 
 test('express has no countdown in preheat or execution',()=>{for(const mode of [3,5])assert.equal(cookingTimer({program:10,minutes:25,mode}),null);});
+
+test('express accepts retained temperature and time from physical firmware',async()=>{const {t,s}=await session();const old=t.write.bind(t);const commands=[];t.write=async b=>{const cmd=decodeFrame(b).cmd;commands.push(cmd);await old(b);if(cmd===9)t.data.set([10,0,40,8,0,8,0,0,1,0,1,0,0,0,0,0]);};const state=await s.startExpress();assert.equal(state.program,10);assert.equal(state.mode,5);assert.equal(cookingTimer(state),null);assert.deepEqual(commands,[6,9,6,3,6]);});
