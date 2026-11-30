@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {begin,observe,recordTime,loadHistory,repeatSettings} from '../src/history.js';
+const s={program:2,mode:5,temp:100,minutes:25,keepWarm:false,error:0};
+const settings={program:2,temp:100,minutes:25,keepWarm:false};
+const row=()=>begin(s,{id:'one',now:1,settings});
+test('confirmed cancel differs from idle transition',()=>{assert.equal(observe(row(),{...s,mode:0},2,true).result,'cancelled');assert.equal(observe(row(),{...s,mode:0},2).result,'unknown');});
+test('near-zero timer is only probable completion',()=>{const r=observe(row(),{...s,minutes:1},2);assert.equal(observe(r,{...s,mode:0},3).result,'likely');});
+test('fault and connection loss never imply completion',()=>{assert.equal(observe(row(),null,2).result,'unknown');const r=observe(row(),{...s,mode:7,error:3},2);assert.equal(r.result,'error');assert.equal(r.error,3);});
+test('changes record explicit time not countdown',()=>{let r=observe(row(),{...s,temp:105,minutes:24},2);assert.deepEqual(r.changes.map(c=>c.key),['temp']);r=recordTime(r,30,3);assert.equal(r.changes.at(-1).value,30);});
+test('interrupted app session is unknown on reload',()=>{assert.equal(loadHistory(JSON.stringify([row()]),5)[0].result,'unknown');assert.throws(()=>loadHistory('{}'));});
+test('repeat uses validated original settings only',()=>{assert.deepEqual(repeatSettings(row()),settings);assert.equal(repeatSettings({...row(),settings:{...settings,temp:999}}),null);assert.equal(repeatSettings({...row(),settings:null}),null);});
+test('autowarm transition finishes cooking but reheat remains active',()=>{assert.equal(observe(row(),{...s,mode:6},2).result,'likely');const h={...s,program:11,mode:6};assert.equal(observe(begin(h,{id:'h'}),h,2).result,'running');});
