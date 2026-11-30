@@ -7,10 +7,12 @@ import {STORAGE_KEY,loadLibrary,savePreset,toggleFavorite} from './presets.js';
 import {Session} from './session.js';
 import {PROGRAMS,STATES,idle,active,keyBytes,validate,matches,CMD,canChangeTemperature,validateLiveTemperature,validateLiveTime,cookingTimer,isReheating,canChangeWarming,delayAllowed,validateDelay,nextClockTarget,delayUntil,deviceFault,localClock,intervalMinutes} from './protocol.js';
 const deviceList=ref([]), scanning=ref(false), busy=ref(false), connected=ref(false), demo=ref(false), status=ref(null), err=ref(''), notice=ref(''), version=ref(''), name=ref(''), logs=ref([]), lastRead=ref(''), armed=ref(false), advanced=ref(false), selected=ref(7), minutes=ref(60), temp=ref(100), warm=ref(false), deviceKey=ref(localStorage.getItem('r4s-key')||'ffffffffffffffff');
-let session, transport, scanTimer, pollTimer, recoveryNoticeTimer, generation=0, backgroundRead=null;
+let session, transport, scanTimer, pollTimer, noticeTimer, generation=0, backgroundRead=null;
 let recoveryNoticePending=false;
 const restoredNotice='Связь восстановлена';
-function clearRecoveryNoticeTimer(){clearTimeout(recoveryNoticeTimer);recoveryNoticePending=false;}
+function clearNoticeTimer(){clearTimeout(noticeTimer);}
+function showNotice(message,persistent=false){clearNoticeTimer();notice.value=message;if(!persistent){noticeTimer=setTimeout(()=>{if(notice.value===message)notice.value='';},5000);}}
+watch(notice,()=>clearNoticeTimer(),{flush:'sync'});
 const native=Capacitor.isNativePlatform();
 const copyFeedback=ref('');
 const reconnecting=ref(false), autoReconnect=ref(localStorage.getItem('skycook-reconnect')!=='false');
@@ -28,8 +30,8 @@ try{library.value=loadLibrary(localStorage.getItem(STORAGE_KEY));}catch(e){libra
 function persistLibrary(next){if(libraryError.value)return false;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next));library.value=next;return true;}catch(e){fail(Error('Не удалось сохранить программы'));return false;}}
 function favorite(id){try{persistLibrary(toggleFavorite(library.value,id));}catch(e){fail(e);}}
 function openPreset(p){choose(PROGRAMS[p.program]);minutes.value=p.minutes;temp.value=p.temp;warm.value=p.keepWarm;presetName.value=p.name;presetId.value=p.id;go('program');}
-function saveCurrentPreset(asNew=false){if(!valid.value||busy.value)return;try{const id=!asNew&&presetId.value?presetId.value:(globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));const next=savePreset(library.value,{...draft.value,id,name:presetName.value});if(persistLibrary(next)){presetId.value=id;presetName.value=presetName.value.trim();notice.value='Предустановка сохранена.';}}catch(e){fail(e);}}
-function removePreset(p){if(!window.confirm('Удалить предустановку «'+p.name+'»?'))return;if(persistLibrary({...library.value,presets:library.value.presets.filter(x=>x.id!==p.id)})){if(presetId.value===p.id){presetId.value=null;presetName.value='';}notice.value='Предустановка удалена.';}}
+function saveCurrentPreset(asNew=false){if(!valid.value||busy.value)return;try{const id=!asNew&&presetId.value?presetId.value:(globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));const next=savePreset(library.value,{...draft.value,id,name:presetName.value});if(persistLibrary(next)){presetId.value=id;presetName.value=presetName.value.trim();showNotice('Предустановка сохранена.');}}catch(e){fail(e);}}
+function removePreset(p){if(!window.confirm('Удалить предустановку «'+p.name+'»?'))return;if(persistLibrary({...library.value,presets:library.value.presets.filter(x=>x.id!==p.id)})){if(presetId.value===p.id){presetId.value=null;presetName.value='';}showNotice('Предустановка удалена.');}}
 function openStandard(p){if(p.id===10){if(editable.value)startExpress();return;}selectProgram(p);}
 const screen=ref('home'), build=import.meta.env.VITE_BUILD_SHA||'local';
 const remembered=ref(null), autoConnect=ref(localStorage.getItem('r4s-auto')==='true');
@@ -57,16 +59,16 @@ function log(message){logs.value=[...logs.value,`${new Date().toLocaleTimeString
 function fail(e){err.value=e?.message||String(e);log(`Ошибка: ${err.value}`);}
 function disarm(){armed.value=false;notice.value='';}
 function choose(p){presetId.value=null;presetName.value='';delayMode.value='off';selected.value=p.id;minutes.value=p.minutes;temp.value=p.temp;warm.value=false;disarm();}
-function update(s){if(!canChangeTemperature(s)||s.program!==liveProgram.value){liveTemp.value=null;liveTime.value=null;liveProgram.value=null;}status.value=s;if(recoveryNoticePending){recoveryNoticePending=false;err.value='';notice.value=restoredNotice;const token=generation;recoveryNoticeTimer=setTimeout(()=>{if(token===generation&&notice.value===restoredNotice)notice.value='';},5000);}lastRead.value=new Date().toLocaleTimeString();if(!matches(s,draft.value))armed.value=false;}
-function lost(retrying=false){clearRecoveryNoticeTimer();reconnecting.value=!!retrying;liveTemp.value=null;liveTime.value=null;liveProgram.value=null;generation++;session?.close();session=null;connected.value=false;status.value=null;armed.value=false;clearInterval(pollTimer);lastRead.value='';notice.value='Связь потеряна. Приготовление может продолжаться — проверьте прибор.';}
+function update(s){if(!canChangeTemperature(s)||s.program!==liveProgram.value){liveTemp.value=null;liveTime.value=null;liveProgram.value=null;}status.value=s;if(recoveryNoticePending){recoveryNoticePending=false;err.value='';showNotice(restoredNotice);}lastRead.value=new Date().toLocaleTimeString();if(!matches(s,draft.value))armed.value=false;}
+function lost(retrying=false){clearNoticeTimer();recoveryNoticePending=false;reconnecting.value=!!retrying;liveTemp.value=null;liveTime.value=null;liveProgram.value=null;generation++;session?.close();session=null;connected.value=false;status.value=null;armed.value=false;clearInterval(pollTimer);lastRead.value='';notice.value='Связь потеряна. Приготовление может продолжаться — проверьте прибор.';}
 async function disconnect(){const t=transport;lost();transport=null;demo.value=false;version.value='';name.value='';try{await t?.disconnect();}catch(e){fail(e);}}
 async function stopScan(){clearTimeout(scanTimer);if(scanning.value){scanning.value=false;try{await NativeTransport.stopScan();}catch(e){fail(e);}}}
 async function scan(){err.value='';notice.value='';if(!native){err.value='Для реального BLE установите Android-приложение. В браузере доступна демонстрация.';return;}if(busy.value||connected.value||scanning.value||reconnecting.value)return;busy.value=true;deviceList.value=[];try{await NativeTransport.initialize();scanning.value=true;await NativeTransport.scan(d=>{if(!scanning.value)return;const i=deviceList.value.findIndex(x=>x.id===d.id);if(i>=0)deviceList.value[i]=d;else deviceList.value.push(d);});scanTimer=setTimeout(stopScan,15000);}catch(e){await stopScan();fail(e);}finally{busy.value=false;}}
-async function connect(d,isDemo=false){if(busy.value||connected.value||reconnecting.value)return;busy.value=true;err.value='';notice.value='';try{await transport?.disconnect();await stopScan();if(!isDemo)await NativeTransport.initialize();const key=keyBytes(deviceKey.value);const token=++generation;const t=isDemo?new DemoTransport():new NativeTransport(d.id);transport=t;const s=new Session(t,log);session=s;await t.connect(bytes=>{if(transport===t)session?.receive(bytes);},retrying=>{if(transport===t)lost(retrying);},()=>{if(transport!==t)return;reconnecting.value=false;session=new Session(t,log);connected.value=true;recoveryNoticePending=true;notice.value='Связь восстановлена. Получение состояния…';clearInterval(pollTimer);pollTimer=setInterval(()=>{if(connected.value&&!busy.value&&!backgroundRead&&!document.hidden)refresh(true);},4000);refresh(true);});await t.lease?.(true);await t.settings?.(eventNotifications.value,autoReconnect.value);await s.login(key);const v=await s.request(CMD.VERSION);if(v.length<2)throw Error('Не удалось определить версию устройства');const initial=await s.status();await t.lease?.(false);if(token!==generation)throw Error('Соединение потеряно');name.value=d.name;version.value=Array.from(v).join('.');demo.value=isDemo;update(initial);connected.value=true;if(!isDemo){localStorage.setItem('r4s-key',deviceKey.value);remembered.value={id:d.id,name:d.name};localStorage.setItem('r4s-device',JSON.stringify(remembered.value));}screen.value='home';pollTimer=setInterval(()=>{if(connected.value&&!busy.value&&!backgroundRead&&!document.hidden)refresh(true);},4000);notice.value=isDemo?'Демонстрация: команды не передаются прибору.':'Подключено. Сравните состояние с дисплеем мультиварки.';}catch(e){await disconnect();fail(e);}finally{busy.value=false;}}
+async function connect(d,isDemo=false){if(busy.value||connected.value||reconnecting.value)return;busy.value=true;err.value='';notice.value='';try{await transport?.disconnect();await stopScan();if(!isDemo)await NativeTransport.initialize();const key=keyBytes(deviceKey.value);const token=++generation;const t=isDemo?new DemoTransport():new NativeTransport(d.id);transport=t;const s=new Session(t,log);session=s;await t.connect(bytes=>{if(transport===t)session?.receive(bytes);},retrying=>{if(transport===t)lost(retrying);},()=>{if(transport!==t)return;reconnecting.value=false;session=new Session(t,log);connected.value=true;recoveryNoticePending=true;notice.value='Связь восстановлена. Получение состояния…';clearInterval(pollTimer);pollTimer=setInterval(()=>{if(connected.value&&!busy.value&&!backgroundRead&&!document.hidden)refresh(true);},4000);refresh(true);});await t.lease?.(true);await t.settings?.(eventNotifications.value,autoReconnect.value);await s.login(key);const v=await s.request(CMD.VERSION);if(v.length<2)throw Error('Не удалось определить версию устройства');const initial=await s.status();await t.lease?.(false);if(token!==generation)throw Error('Соединение потеряно');name.value=d.name;version.value=Array.from(v).join('.');demo.value=isDemo;update(initial);connected.value=true;if(!isDemo){localStorage.setItem('r4s-key',deviceKey.value);remembered.value={id:d.id,name:d.name};localStorage.setItem('r4s-device',JSON.stringify(remembered.value));}screen.value='home';pollTimer=setInterval(()=>{if(connected.value&&!busy.value&&!backgroundRead&&!document.hidden)refresh(true);},4000);showNotice(isDemo?'Демонстрация: команды не передаются прибору.':'Подключено. Сравните состояние с дисплеем мультиварки.',isDemo);}catch(e){await disconnect();fail(e);}finally{busy.value=false;}}
 async function operation(fn,silent=false){if(busy.value||!connected.value||!session)return;busy.value=true;if(!silent){err.value='';notice.value='';}const token=generation;const t=transport;try{if(backgroundRead)await backgroundRead;if(token!==generation||!session)return;await t?.lease?.(true);await fn(session,token);}catch(e){if(token===generation){if(e.actualState)update(e.actualState);else status.value=null;armed.value=false;fail(e);notice.value='Состояние не подтверждено. Проверьте дисплей прибора; при необходимости остановите его вручную.';}}finally{try{await t?.lease?.(false);}catch{}busy.value=false;}}
 async function refresh(silent=false){if(!silent){await operation(async(s,token)=>{const state=await s.status();if(token===generation)update(state);});return;}if(busy.value||backgroundRead||!connected.value||!session)return;const token=generation;const s=session;backgroundRead=(async()=>{try{const state=await s.status();if(token===generation)update(state);}catch(e){if(token===generation){status.value=null;armed.value=false;fail(e);notice.value='Не удалось обновить состояние. Проверьте прибор.';}}})();try{await backgroundRead;}finally{backgroundRead=null;}}
 async function apply(){if(!editable.value||!valid.value)return;const d={...draft.value};disarm();await operation(async(s,token)=>{const state=await s.configure(d);if(token!==generation)return;update(state);armed.value=true;notice.value='Настройки прочитаны обратно. Сверьте их с дисплеем перед запуском.';});}
-async function start(){if(!editable.value||!valid.value||!delayValid.value)return;if(delayMode.value!=='off'){await startDelayed();return;}if(!window.confirm(`Начать: ${program.value.name}, ${temp.value} °C, ${minutes.value} мин? Убедитесь, что чаша и продукты на месте и вы рядом.`))return;const d={...draft.value};armed.value=false;await operation(async(s,token)=>{await s.configure(d);if(token!==generation)return;const state=await s.start(d);if(token===generation){update(state);screen.value='home';notice.value='Прибор подтвердил запуск.';}});}
+async function start(){if(!editable.value||!valid.value||!delayValid.value)return;if(delayMode.value!=='off'){await startDelayed();return;}if(!window.confirm(`Начать: ${program.value.name}, ${temp.value} °C, ${minutes.value} мин? Убедитесь, что чаша и продукты на месте и вы рядом.`))return;const d={...draft.value};armed.value=false;await operation(async(s,token)=>{await s.configure(d);if(token!==generation)return;const state=await s.start(d);if(token===generation){update(state);screen.value='home';showNotice('Прибор подтвердил запуск.');}});}
 async function startDelayed(){
  if(!editable.value||!valid.value||!delayValid.value||delayMode.value==='off')return;
  const d={...draft.value};let target=null,interval;
@@ -74,7 +76,7 @@ async function startDelayed(){
  const label=target?target.toLocaleString():'через '+duration(interval);
  if(!window.confirm('Отложенный старт: '+program.value.name+', '+d.temp+' °C, '+d.minutes+' мин. Начало '+label+'. Оставайтесь рядом с прибором, не используйте скоропортящиеся продукты.'))return;
  armed.value=false;
- await operation(async(s,token)=>{const state=await s.startDelayed(d,()=>target?delayUntil(target):interval,()=>token===generation);if(token===generation){update(state);screen.value='home';notice.value='Прибор подтвердил режим отсрочки. Сверьте таймер с дисплеем.';}});
+ await operation(async(s,token)=>{const state=await s.startDelayed(d,()=>target?delayUntil(target):interval,()=>token===generation);if(token===generation){update(state);screen.value='home';showNotice('Прибор подтвердил режим отсрочки. Сверьте таймер с дисплеем.');}});
 }
 const liveEditable=computed(()=>connected.value&&!busy.value&&canChangeTemperature(status.value));
 const liveValid=computed(()=>{try{return liveTemp.value!==null&&liveProgram.value===status.value?.program&&validateLiveTemperature(status.value,liveTemp.value)===liveTemp.value;}catch{return false;}});
@@ -84,7 +86,7 @@ async function saveLiveTemperature(){
  if(!liveEditable.value||!liveValid.value)return;
  const target=liveTemp.value, expected=liveProgram.value;
  if(!window.confirm('Изменить температуру до '+target+' °C?'))return;
- await operation(async(s,token)=>{const state=await s.changeTemperature(target,expected);if(token===generation){update(state);closeLiveTemperature();notice.value='Прибор подтвердил изменение температуры.';}});
+ await operation(async(s,token)=>{const state=await s.changeTemperature(target,expected);if(token===generation){update(state);closeLiveTemperature();showNotice('Прибор подтвердил изменение температуры.');}});
 }
 const timeEditable=computed(()=>liveEditable.value&&status.value?.mode===5);
 const timeValid=computed(()=>{try{return liveTime.value!==null&&liveProgram.value===status.value?.program&&validateLiveTime(status.value,liveTime.value)===liveTime.value;}catch{return false;}});
@@ -93,38 +95,38 @@ async function saveLiveTime(){
  if(!timeEditable.value||!timeValid.value)return;
  const target=liveTime.value, expected=liveProgram.value;
  if(!window.confirm('Установить оставшееся время: '+target+' мин?'))return;
- await operation(async(s,token)=>{const state=await s.changeTime(target,expected);if(token===generation){update(state);closeLiveTemperature();notice.value='Прибор подтвердил изменение времени.';}});
+ await operation(async(s,token)=>{const state=await s.changeTime(target,expected);if(token===generation){update(state);closeLiveTemperature();showNotice('Прибор подтвердил изменение времени.');}});
 }
 const lockEditable=computed(()=>connected.value&&!busy.value&&!!status.value&&[0,1].includes(status.value.mode)&&!fault.value);
-async function toggleSound(){if(!editable.value)return;const target=!status.value.sound;await operation(async(s,token)=>{const state=await s.changeSound(target);if(token===generation){update(state);notice.value=state.sound?'Звуковые сигналы включены.':'Звуковые сигналы выключены.';}});}
+async function toggleSound(){if(!editable.value)return;const target=!status.value.sound;await operation(async(s,token)=>{const state=await s.changeSound(target);if(token===generation){update(state);showNotice(state.sound?'Звуковые сигналы включены.':'Звуковые сигналы выключены.');}});}
 async function toggleLock(){
  if(!lockEditable.value)return;
  const target=!status.value.locked;
- await operation(async(s,token)=>{const state=await s.changeLock(target);if(token===generation){update(state);notice.value=state.locked?'Панель управления заблокирована.':'Панель управления разблокирована.';}});
+ await operation(async(s,token)=>{const state=await s.changeLock(target);if(token===generation){update(state);showNotice(state.locked?'Панель управления заблокирована.':'Панель управления разблокирована.');}});
 }
 const warmingEditable=computed(()=>connected.value&&!busy.value&&canChangeWarming(status.value));
 async function toggleWarming(){
  if(!warmingEditable.value)return;
  const target=!status.value.keepWarm, expected=status.value.program;
  if(!window.confirm(target?'Включить автоподогрев после приготовления?':'Выключить автоподогрев после приготовления?'))return;
- await operation(async(s,token)=>{const state=await s.changeWarming(target,expected);if(token===generation){update(state);notice.value='Прибор подтвердил изменение автоподогрева.';}});
+ await operation(async(s,token)=>{const state=await s.changeWarming(target,expected);if(token===generation){update(state);showNotice('Прибор подтвердил изменение автоподогрева.');}});
 }
 async function startExpress(){
  if(!editable.value||!window.confirm('Запустить Экспресс? Убедитесь, что чаша с продуктами на месте и вы рядом.'))return;
  armed.value=false;
- await operation(async(s,token)=>{const state=await s.startExpress(()=>token===generation);if(token===generation){update(state);screen.value='home';notice.value='Прибор подтвердил запуск Экспресса.';}});
+ await operation(async(s,token)=>{const state=await s.startExpress(()=>token===generation);if(token===generation){update(state);screen.value='home';showNotice('Прибор подтвердил запуск Экспресса.');}});
 }
 async function startReheat(){
  if(!editable.value)return;
  if(!window.confirm('Начать самостоятельный разогрев при 70 °C? Убедитесь, что чаша и продукты на месте и вы рядом.'))return;
  armed.value=false;
- await operation(async(s,token)=>{const state=await s.startReheat(()=>token===generation);if(token===generation){update(state);screen.value='home';notice.value='Прибор подтвердил разогрев.';}});
+ await operation(async(s,token)=>{const state=await s.startReheat(()=>token===generation);if(token===generation){update(state);screen.value='home';showNotice('Прибор подтвердил разогрев.');}});
 }
 async function simulateFault(code){if(!demo.value||!(transport instanceof DemoTransport)||busy.value)return;transport.data[15]=code;transport.data[8]=code?7:0;await refresh();go('home');}
-async function stop(){if(!connected.value||busy.value)return;armed.value=false;await operation(async(s,token)=>{const state=await s.stop();if(token===generation){update(state);notice.value='Прибор подтвердил остановку.';}});}
+async function stop(){if(!connected.value||busy.value)return;armed.value=false;await operation(async(s,token)=>{const state=await s.stop();if(token===generation){update(state);showNotice('Прибор подтвердил остановку.');}});}
 function adjust(delta){minutes.value=Math.min(program.value.max,Math.max(program.value.min,Number(minutes.value)+delta));disarm();}
 function adjustTemp(delta){temp.value=Math.min(180,Math.max(35,Number(temp.value)+delta));if(temp.value<80)warm.value=false;disarm();}
-function cleanup(){clearRecoveryNoticeTimer();clearTimeout(scanTimer);clearInterval(pollTimer);if(scanning.value)stopScan();session?.close();transport?.disconnect().catch(()=>{});}
+function cleanup(){clearNoticeTimer();recoveryNoticePending=false;clearTimeout(scanTimer);clearInterval(pollTimer);if(scanning.value)stopScan();session?.close();transport?.disconnect().catch(()=>{});}
 onUnmounted(cleanup);
 </script>
 <template>
