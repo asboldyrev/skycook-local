@@ -38,6 +38,7 @@ jobs:
         env:
           VITE_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - run: if [ ! -d android ]; then npm run android:init; fi
+      - run: node scripts/install-native.mjs
       - run: npx cap sync android
       - name: Set Android version and persistent signing key
         env:
