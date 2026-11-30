@@ -35,3 +35,5 @@ html,body,#app{height:100%;width:100%;margin:0;overflow:hidden}
 .device-timer{margin:16px 0;padding:14px 8px;border:1px solid var(--line);border-radius:16px;text-align:center}.device-timer strong{display:block;font-size:40px;line-height:1.2;font-variant-numeric:tabular-nums;margin:6px 0}.device-timer small{font-size:12px}
 
 .cooking-metrics.two-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.delay-settings .delay-modes,.delay-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.delay-modes button.chosen{background:var(--green);color:white}.delay-fields label,.delay-clock{display:block;font-size:14px}.delay-fields input,.delay-clock input{display:block;width:100%;min-width:0;min-height:46px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fffefa;color:inherit;font:inherit;margin:5px 0}.delay-clock small{margin:6px 0}

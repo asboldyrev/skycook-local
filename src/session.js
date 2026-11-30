@@ -1,4 +1,4 @@
-import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature,validateLiveTime,canChangeWarming,REHEAT_PROGRAM,isReheating} from './protocol.js';
+import {CMD,frame,decodeFrame,parseStatus,encodeProgram,matches,idle,active,requireAck,hex,validateLiveTemperature,canChangeTemperature,validateLiveTime,canChangeWarming,REHEAT_PROGRAM,isReheating,validateDelay} from './protocol.js';
 // Transport-independent request/reply engine. No automatic retries of writes.
 export class Session {
  constructor(transport,log=()=>{}){this.transport=transport;this.log=log;this.seq=0;this.pending=null;this.closed=false;}
@@ -36,6 +36,28 @@ export class Session {
  requireAck(await this.request(CMD.SET_WARMING,[enabled?1:0]));
  const after=await this.status();
  if(!canChangeWarming(after)||after.program!==before.program||after.sub!==before.sub||after.temp!==before.temp||after.keepWarm!==enabled||!(after.minutes===before.minutes||(before.mode===5&&after.mode===5&&after.minutes===before.minutes-1)))throw Object.assign(Error('Изменение автоподогрева не подтверждено. Проверьте дисплей прибора'),{actualState:after});
+ return after;
+ }
+ async startDelayed(d,getDelay,stillCurrent=()=>true){
+ validateDelay(d.program,getDelay());encodeProgram(d);
+ if(!stillCurrent())throw Error('Операция отменена');
+ const before=await this.status();
+ if(!idle(before)||!stillCurrent())throw Object.assign(Error('Прибор не готов или операция отменена'),{actualState:before});
+ const minutes=validateDelay(d.program,getDelay());
+ const reply=await this.request(CMD.SET,encodeProgram(d));
+ if(reply.length!==1)throw Error('Неожиданный ответ на установку программы');
+ const selected=await this.status();
+ if(!matches(selected,d)||selected.mode!==1)throw Object.assign(Error('Параметры программы не подтверждены. Запуск отменён'),{actualState:selected});
+ if(!stillCurrent())throw Error('Операция отменена');
+ requireAck(await this.request(CMD.SET_DELAY,[Math.floor(minutes/60),minutes%60]));
+ const delay=await this.request(CMD.GET_DELAY);
+ if(delay.length!==2||delay[0]>23||delay[1]>59||delay[0]*60+delay[1]!==minutes)throw Object.assign(Error('Отсрочка не подтверждена. Запуск отменён. Ответ 0x15: '+hex(delay)),{actualState:selected});
+ const verified=await this.status();
+ if(!matches(verified,d)||verified.mode!==1)throw Object.assign(Error('Параметры изменились. Запуск отменён'),{actualState:verified});
+ if(!stillCurrent())throw Error('Операция отменена');
+ requireAck(await this.request(CMD.START));
+ const after=await this.status();
+ if(after.mode!==2||after.program!==d.program||after.sub!==0||after.temp!==d.temp||after.keepWarm!==d.keepWarm||after.error||after.locked||![minutes,minutes-1].includes(after.timer)||after.timer<1)throw Object.assign(Error('Отложенный запуск не подтверждён. Проверьте прибор и при необходимости отмените вручную'),{actualState:after});
  return after;
  }
  async startReheat(stillCurrent=()=>true){
