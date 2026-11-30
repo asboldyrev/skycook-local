@@ -94,3 +94,9 @@ html,body,#app{height:100%;width:100%;margin:0;overflow:hidden}
 .redesign .back{display:none}
 .redesign .large-stepper input{width:90px}
 @media(max-width:360px){.redesign .mobile-content{padding-left:12px;padding-right:12px}.redesign .header-actions{gap:3px}.redesign .iconbtn{width:40px}.redesign .pill{padding:0 9px}.redesign .home-actions{padding-left:12px;padding-right:12px}}
+
+/* Continuous activity ring, independent of remaining time. */
+.redesign .dial-ring{position:absolute;inset:2.0833%;width:auto;height:auto;border-radius:50%;box-sizing:border-box;border:clamp(8px,3.8vw,14px) solid var(--ring-track);pointer-events:none}
+.redesign .dial-ring-active{border:0;background:conic-gradient(from 0deg,currentColor,color-mix(in srgb,currentColor 32%,var(--bg)),currentColor);padding:clamp(8px,3.8vw,14px);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:skycook-ring-turn 8s linear infinite}
+@keyframes skycook-ring-turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.redesign .dial-ring-active{animation:none}}
