@@ -17,6 +17,7 @@ export const isReheating=s=>!!s&&s.program===REHEAT_PROGRAM&&s.mode===6;
 export const STATES={0:'Ожидание',1:'Настройка программы',2:'Отложенный старт',3:'Нагрев',5:'Приготовление',6:'Подогрев'};
 // Cooking timer presentation depends on state, not the selected program.
 export function cookingTimer(s){
+ if(s?.program===10)return null;
  if(s?.mode===2)return {minutes:s.timer,label:'Таймер отсрочки',hint:'Поле времени прибора · экспериментально'};
  if(isReheating(s))return {minutes:s.timer,label:'Время разогрева',hint:'Прошло с начала разогрева · ч:мин'};
  if(!s||![3,5].includes(s.mode))return null;

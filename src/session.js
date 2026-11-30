@@ -60,6 +60,19 @@ export class Session {
  if(after.mode!==2||after.program!==d.program||after.sub!==0||after.temp!==d.temp||after.keepWarm!==d.keepWarm||after.error||after.locked||![minutes,minutes-1].includes(after.timer)||after.timer<1)throw Object.assign(Error('Отложенный запуск не подтверждён. Проверьте прибор и при необходимости отмените вручную'),{actualState:after});
  return after;
  }
+ async startExpress(stillCurrent=()=>true){
+ const before=await this.status();
+ if(!idle(before)||!stillCurrent())throw Object.assign(Error('Прибор не готов'),{actualState:before});
+ requireAck(await this.request(CMD.SELECT_PROGRAM,[10]));
+ const selected=await this.status();
+ const valid=s=>s.program===10&&s.sub===0&&!s.error&&!s.locked&&!s.keepWarm;
+ if(valid(selected)&&[3,5].includes(selected.mode))return selected;
+ if(!valid(selected)||selected.mode!==1||!stillCurrent())throw Object.assign(Error('Выбор Экспресса не подтверждён. Запуск отменён'),{actualState:selected});
+ requireAck(await this.request(CMD.START));
+ const after=await this.status();
+ if(!valid(after)||![3,5].includes(after.mode))throw Object.assign(Error('Запуск Экспресса не подтверждён. Проверьте прибор'),{actualState:after});
+ return after;
+ }
  async startReheat(stillCurrent=()=>true){
  const before=await this.status();
  if(!idle(before))throw Object.assign(Error('Разогрев доступен только в режиме ожидания или настройки'),{actualState:before});
