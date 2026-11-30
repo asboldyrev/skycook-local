@@ -2,7 +2,7 @@
 export const SERVICE='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 export const TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 export const RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SELECT_PROGRAM:9, SET_TEMPERATURE:0x0b, SET_COOK_TIME:0x0c, SET_DELAY:0x14, GET_DELAY:0x15, SET_WARMING:0x16, AUTH:255 });
+export const CMD=Object.freeze({ VERSION:1, START:3, STOP:4, SET:5, STATUS:6, SELECT_PROGRAM:9, SET_TEMPERATURE:0x0b, SET_COOK_TIME:0x0c, SET_DELAY:0x14, GET_DELAY:0x15, SET_WARMING:0x16, SET_LOCK:0x3e, GET_LOCK:0x3f, AUTH:255 });
 // Program mapping from upstream; time limits from RMC-M225S manual.
 export const PROGRAMS=Object.freeze([
  [0,'Жарка',150,15,5,90,1], [1,'Рис / крупы',100,25,5,120,1],
@@ -18,7 +18,7 @@ export const STATES={0:'Ожидание',1:'Настройка программ
 // Cooking timer presentation depends on state, not the selected program.
 export function cookingTimer(s){
  if(s?.program===10)return null;
- if(s?.mode===2)return {minutes:s.timer,label:'Таймер отсрочки',hint:'Поле времени прибора · экспериментально'};
+ if(s?.mode===2)return {minutes:s.timer,label:'Таймер отсрочки',hint:'До начала приготовления · ч:мин'};
  if(isReheating(s))return {minutes:s.timer,label:'Время разогрева',hint:'Прошло с начала разогрева · ч:мин'};
  if(!s||![3,5].includes(s.mode))return null;
  return {minutes:s.minutes,label:s.mode===3?'Время приготовления':'Осталось времени',hint:s.mode===3?'Предварительный нагрев · отсчёт ещё не начался':'По данным мультиварки · ч:мин'};
