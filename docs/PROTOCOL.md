@@ -108,3 +108,6 @@ RMC-M225S: SET 05 → STATUS 06 → SET_DELAY 14 00 03 (ACK 01) → GET_DELAY 15
 
 ## 0.3.17
 Физический лог 30.11.2026 16:17–16:19 подтвердил 3E 01/00, ACK 01 и STATUS[9], включая физическое переключение. classes8.dex RMC_22X_CookerSkill.mapToState читает полный кадр[18] и передаёт mapToDeviceError: 0 NO_ERROR, 1 TEMPERATURE_TOO_LOW, 2 UPPER_SENSOR_IS_NOT_CONNECTED, 3 OVERHEATED, 4 EMPTY_COOKING, остальные UNKNOWN_ERROR. Mode 07 ERROR. Физические ошибки не провоцировать; demo и синтетические тесты. STATUS[14] неизвестен, ненулевое значение блокирует запись настроек и запуск. 1A не используется.
+
+## 0.3.19 — звук
+classes8.dex RMC_22X_SoundSkill SetSoundCommand: const/16 0x3c, массив из одного байта boolean 1/0. GetSoundCommand: 0x3d без payload. SuccessResponse: полный кадр длиной 5, байт 3 равен 1. STATUS[10] пока гипотеза, проверяется физически. Запись только в idle без ошибки/блокировки, ACK и STATUS readback; 3D пока не используется. Не считать отключение аварийных сигналов подтверждённым.
