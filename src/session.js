@@ -65,7 +65,7 @@ export class Session {
  if(!idle(before)||!stillCurrent())throw Object.assign(Error('Прибор не готов'),{actualState:before});
  requireAck(await this.request(CMD.SELECT_PROGRAM,[10]));
  const selected=await this.status();
- const valid=s=>s.program===10&&s.sub===0&&!s.error&&!s.locked&&!s.keepWarm&&s.temp===100;
+ const valid=s=>s.program===10&&s.sub===0&&!s.error&&!s.locked&&!s.keepWarm;
  if(valid(selected)&&[3,5].includes(selected.mode))return selected;
  if(!valid(selected)||selected.mode!==1||!stillCurrent())throw Object.assign(Error('Выбор Экспресса не подтверждён. Запуск отменён'),{actualState:selected});
  requireAck(await this.request(CMD.START));
