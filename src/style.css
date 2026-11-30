@@ -37,3 +37,60 @@ html,body,#app{height:100%;width:100%;margin:0;overflow:hidden}
 .cooking-metrics.two-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 .delay-settings .delay-modes,.delay-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.delay-modes button.chosen{background:var(--green);color:white}.delay-fields label,.delay-clock{display:block;font-size:14px}.delay-fields input,.delay-clock input{display:block;width:100%;min-width:0;min-height:46px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fffefa;color:inherit;font:inherit;margin:5px 0}.delay-clock small{margin:6px 0}
+
+/* v3: Graphite + Ember, local fonts only. */
+.redesign{--bg:#F4F1EC;--surface:#fff;--surface-2:#EBE7E0;--ink:#191C1A;--ink-2:#5A615C;--line:#DFDAD2;--brand:#202422;--brand-ink:#fff;--ember:#B84305;--amber:#866300;--ruby:#C22E60;--violet:#7048E8;--grey:#646B64;--emerald:#0C7552;--ring-track:#E6E1D8;--warn-bg:#F6EBD2;--danger-bg:#F7E1E8;--green:var(--brand);--muted:var(--ink-2);background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;max-width:540px}
+.redesign[data-theme=dark]{--bg:#0E100F;--surface:#1A1E1C;--surface-2:#242926;--ink:#ECEEEA;--ink-2:#A4ABA5;--line:#2C322E;--brand:#ECEEEA;--brand-ink:#12150F;--ember:#FF7A33;--amber:#E7B53C;--ruby:#FF5C8A;--violet:#9B7BFF;--grey:#9AA19C;--emerald:#2BB98A;--ring-track:#2A302C;--warn-bg:#2A2416;--danger-bg:#2A1A22;color-scheme:dark}
+@media(prefers-color-scheme:dark){.redesign[data-theme=system]{--bg:#0E100F;--surface:#1A1E1C;--surface-2:#242926;--ink:#ECEEEA;--ink-2:#A4ABA5;--line:#2C322E;--brand:#ECEEEA;--brand-ink:#12150F;--ember:#FF7A33;--amber:#E7B53C;--ruby:#FF5C8A;--violet:#9B7BFF;--grey:#9AA19C;--emerald:#2BB98A;--ring-track:#2A302C;--warn-bg:#2A2416;--danger-bg:#2A1A22;color-scheme:dark}}
+.redesign .mobile-content{padding:calc(16px + env(safe-area-inset-top)) 20px 16px}
+.redesign .app-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.redesign .app-header h1{flex:1;font-family:Georgia,serif;font-size:23px;letter-spacing:0}
+.redesign .header-actions{display:flex;gap:6px}
+.redesign .iconbtn{display:grid;place-items:center;min-height:44px;width:44px;padding:0;background:transparent;border:1px solid var(--line);color:var(--ink);font-size:25px}
+.redesign .iconbtn svg{width:22px;height:22px}
+.redesign .pill,.redesign .pill.online{background:var(--surface-2);border:1px solid var(--line);color:var(--ink);min-height:44px;padding:0 14px}
+.redesign .pill.online i{background:var(--emerald)}
+.redesign .hero{padding:6px 0 14px;color:var(--grey)}
+.redesign .hero[data-tone=ember]{color:var(--ember)}
+.redesign .hero[data-tone=amber]{color:var(--amber)}
+.redesign .hero[data-tone=ruby]{color:var(--ruby)}
+.redesign .hero[data-tone=violet]{color:var(--violet)}
+.redesign .state-dial{position:relative;width:min(238px,65vw);aspect-ratio:1;margin:10px auto 16px}
+.redesign .dial-ring{width:100%;height:100%;display:block}
+.redesign .dial-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.redesign .dial-center svg{width:56px;height:56px}
+.redesign .dial-center strong{font-size:46px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.redesign .dial-center small{max-width:75%;text-align:center}
+.redesign .state-name{font:600 33px/1.12 Georgia,serif;letter-spacing:0;margin:8px 0}
+.redesign .state-sub{font-size:14.5px;color:var(--ink-2)}
+.redesign .meta{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.redesign .meta span{background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--ink);font-size:12px;font-weight:600}
+.redesign .panel,.redesign .action-card{background:var(--surface);color:var(--ink);border-color:var(--line);box-shadow:none;border-radius:16px}
+.redesign .action-card{padding:12px;min-height:68px}
+.redesign .action-icon,.redesign .large-stepper button,.redesign .stepper button{background:var(--surface-2);color:var(--ink)}
+.redesign .primary{background:var(--brand);color:var(--brand-ink);border-radius:18px}
+.redesign .secondary{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+.redesign .secondary.chosen{background:var(--brand);color:var(--brand-ink)}
+.redesign .danger{background:var(--danger-bg);color:var(--ruby);border:1px solid var(--ruby)}
+.redesign .text-button{color:var(--ink-2)}
+.redesign .alert{background:var(--danger-bg);color:var(--ruby)}
+.redesign .message{background:var(--surface-2);color:var(--ink)}
+.redesign .demo-banner{background:var(--warn-bg);color:var(--amber)}
+.redesign .home-actions{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;padding:10px 20px calc(18px + env(safe-area-inset-bottom));background:var(--bg);flex:none}
+.redesign .home-actions button{min-height:58px;font-size:16px;border-radius:18px}
+.redesign .quick-access h2{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink-2);margin:8px 0 10px}
+.redesign .quick-access .action-card{margin-bottom:8px}
+.redesign input:not([type=checkbox]),.redesign textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;max-width:100%}
+.redesign .search,.redesign .panel label>input:not([type=checkbox]){width:100%;margin:8px 0}
+.redesign .toggle-row input[type=checkbox]{appearance:none;width:46px;height:28px;border-radius:20px;background:var(--surface-2);border:1px solid var(--line);position:relative}
+.redesign .toggle-row input[type=checkbox]::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;background:var(--grey);border-radius:50%}
+.redesign .toggle-row input[type=checkbox]:checked{background:var(--emerald)}
+.redesign .toggle-row input[type=checkbox]:checked::after{left:21px;background:white}
+.redesign .toggle-row input:disabled{opacity:.45}
+.redesign .theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.redesign .theme-options button{padding:8px 3px;font-size:13px}
+.redesign .catalog .device .action-card{margin:0;flex:1;min-width:0}
+.redesign .catalog .device{gap:6px}
+.redesign .back{display:none}
+.redesign .large-stepper input{width:90px}
+@media(max-width:360px){.redesign .mobile-content{padding-left:12px;padding-right:12px}.redesign .header-actions{gap:3px}.redesign .iconbtn{width:40px}.redesign .pill{padding:0 9px}.redesign .home-actions{padding-left:12px;padding-right:12px}}
