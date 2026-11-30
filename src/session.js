@@ -7,6 +7,15 @@ export class Session {
  async request(cmd,payload=[],timeout=5000){if(this.closed)throw Error('Соединение закрыто');if(this.pending)throw Error('Другая команда выполняется');const seq=this.seq;this.seq=(seq+1)%101;const packet=frame(seq,cmd,payload);this.log(cmd===CMD.AUTH?'TX авторизация (ключ скрыт)':`TX ${hex(packet)}`);return new Promise((resolve,reject)=>{let timer;const p={seq,cmd,finish:(error,data)=>{if(this.pending!==p)return;clearTimeout(timer);this.pending=null;error?reject(error):resolve(data);}};this.pending=p;timer=setTimeout(()=>p.finish(Error(`Нет ответа на команду 0x${cmd.toString(16)}`)),timeout);Promise.resolve().then(()=>{if(this.pending!==p)return;return this.transport.write(packet);}).catch(e=>p.finish(e));});}
  async login(key){requireAck(await this.request(CMD.AUTH,key));}
  async status(){return parseStatus(await this.request(CMD.STATUS));}
+ async changeSound(enabled){
+ if(typeof enabled!=='boolean')throw Error('Недопустимое значение звука');
+ const before=await this.status();
+ if(!idle(before))throw Object.assign(Error('Изменение звука доступно в ожидании без блокировки'),{actualState:before});
+ const ack=await this.request(CMD.SET_SOUND,[enabled?1:0]);
+ const after=await this.status();
+ if(ack.length!==1||ack[0]!==1||after.sound!==enabled||deviceFault(after))throw Object.assign(Error('Изменение звука не подтверждено'),{actualState:after});
+ return after;
+ }
  async changeLock(enabled){
  if(typeof enabled!=='boolean')throw Error('Недопустимое значение блокировки');
  const before=await this.status();
