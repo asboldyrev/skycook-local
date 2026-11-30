@@ -65,7 +65,7 @@ test('equal cooking and delay durations allowed with independent readback',async
 test('malformed delay readback blocks START',async()=>{const {t,s}=await session();const old=t.write.bind(t);t.write=async b=>{const f=decodeFrame(b);if(f.cmd===CMD.GET_DELAY){t.receive(frame(f.seq,f.cmd,[1]));return;}await old(b);};await assert.rejects(s.startDelayed(soup,()=>65),/Отсрочка не подтверждена/);assert.equal((await s.status()).mode,1);});
 
 test('express uses selection and start without setting parameters',async()=>{const {t,s}=await session();const commands=[];const old=t.write.bind(t);t.write=async b=>{commands.push(decodeFrame(b).cmd);await old(b);};const state=await s.startExpress();assert.equal(state.program,10);assert.equal(state.mode,5);assert.equal(cookingTimer(state),null);assert.deepEqual(commands,[6,9,6,3,6]);});
-test('express unexpected selection prevents start',async()=>{const {t,s}=await session();const old=t.write.bind(t);t.write=async b=>{await old(b);if(decodeFrame(b).cmd===9)t.data[2]=99;};await assert.rejects(s.startExpress(),/Запуск отменён/);assert.equal((await s.status()).mode,1);});
+test('express unexpected selection prevents start',async()=>{const {t,s}=await session();const old=t.write.bind(t);t.write=async b=>{await old(b);if(decodeFrame(b).cmd===9)t.data[0]=2;};await assert.rejects(s.startExpress(),/Запуск отменён/);assert.equal((await s.status()).mode,1);});
 
 test('express has no countdown in preheat or execution',()=>{for(const mode of [3,5])assert.equal(cookingTimer({program:10,minutes:25,mode}),null);});
 
