@@ -19,7 +19,7 @@ export class Session {
  }
  async configure(d){const before=await this.status();if(!idle(before))throw Error('Мультиварка не в режиме ожидания, заблокирована или сообщает об ошибке');const response=await this.request(CMD.SET,encodeProgram(d));if(response.length!==1)throw Error('Неожиданный ответ на установку программы'); // Some RMC-M200 firmware returns zero even on success; readback is authoritative.
  const state=await this.status();if(!matches(state,d)){const fields=[['program','Программа',d.program],['sub','Подрежим',0],['temp','Температура',d.temp],['minutes','Время (мин)',d.minutes],['keepWarm','Автоподогрев',d.keepWarm]];const differences=fields.filter(([k,,v])=>state[k]!==v).map(([k,label,v])=>`${label}: отправлено ${v}, получено ${state[k]}`);if(!idle(state))differences.push(`Состояние: ${state.mode}, блокировка: ${state.locked}, ошибка: ${state.error}`);const error=Error(`Параметры не совпали с ответом мультиварки. Запуск отменён. ${differences.join('; ')}`);error.actualState=state;throw error;}return state;}
- async start(d){const before=await this.status();if(!matches(before,d))throw Error('Параметры изменились. Примените программу снова');requireAck(await this.request(CMD.START));const after=await this.status();if(!active(after)||deviceFault(after))throw Error('Запуск не подтверждён состоянием. Проверьте панель прибора');return after;}
+ async start(d){const before=await this.status();if(!matches(before,d))throw Error('Параметры изменились. Примените программу снова');requireAck(await this.request(CMD.START));const after=await this.status();if(!active(after)||deviceFault(after))throw Object.assign(Error('Запуск не подтверждён состоянием. Проверьте панель прибора'),{actualState:after});return after;}
  async changeTemperature(temp,expectedProgram){
  const before=await this.status();
  if(before.program!==expectedProgram)throw Object.assign(Error('Программа изменилась. Проверьте состояние прибора'),{actualState:before});
@@ -98,5 +98,5 @@ export class Session {
  if(!isReheating(after)||after.temp!==70||deviceFault(after)||after.locked)throw Object.assign(Error('Запуск разогрева не подтверждён. Проверьте дисплей прибора'),{actualState:after});
  return after;
  }
- async stop(){requireAck(await this.request(CMD.STOP));const after=await this.status();if(![0,1].includes(after.mode))throw Error('Остановка не подтверждена. Используйте кнопку отмены на приборе');return after;}
+ async stop(){requireAck(await this.request(CMD.STOP));const after=await this.status();if(![0,1].includes(after.mode)||deviceFault(after))throw Object.assign(Error('Остановка не подтверждена. Проверьте прибор'),{actualState:after});return after;}
 }
