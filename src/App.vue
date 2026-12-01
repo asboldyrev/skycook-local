@@ -38,7 +38,7 @@ const theme=ref(localStorage.getItem('skycook-theme')||'system');
 watch(theme,v=>localStorage.setItem('skycook-theme',v));
 const search=ref('');
 const filteredPrograms=computed(()=>PROGRAMS.filter(p=>p.name.toLowerCase().includes(search.value.trim().toLowerCase())));
-const masterOpen=ref(false), confirmation=ref(null);
+const confirmation=ref(null);
 let confirmResolve=null;
 function askConfirm(message){if(confirmResolve)return Promise.resolve(false);return new Promise(resolve=>{confirmResolve=resolve;confirmation.value=message;});}
 function settleConfirm(value){const resolve=confirmResolve;confirmResolve=null;confirmation.value=null;resolve?.(value);}
@@ -54,7 +54,7 @@ const presetSubtitle=p=>PROGRAMS[p.program].name+' · '+p.temp+' °C · '+shortT
 const dialIcon=computed(()=>!connected.value?'wifi':fault.value?'alert':!status.value?'question':status.value.mode===3?'flame':status.value.mode===6?'warm':active(status.value)?'steam':'pot');
 const parentScreen=computed(()=>({program:'catalog',connection:'settings',favorites:'settings',about:'settings',diagnostics:'settings',developer:'diagnostics',errorDetails:'home',delay:'program',master:'home'})[screen.value]||'home');
 const sheetTitle=computed(()=>({catalog:'Программы',program:program.value.name,settings:'Настройки',connection:'Подключение',favorites:'Избранное',about:'О приложении',diagnostics:'Диагностика Bluetooth',developer:'Для разработчиков',errorDetails:'Подробности ошибки',delay:'Отложенный старт',master:'Мастершеф Лайт'})[screen.value]);
-function closeSheet(){go('home');}
+function closeSheet(){if(!confirmation.value)go('home');}
 function goBack(){if(screen.value==='delay'){screen.value='program';return;}go(parentScreen.value);}
 function setMinutes(v){minutes.value=Math.min(program.value.max,Math.max(program.value.min,Math.round(v/program.value.step)*program.value.step));disarm();}
 function openMaster(){if(liveEditable.value){go('master');openLiveTemperature();if(timeEditable.value)openLiveTime();}}
@@ -62,7 +62,7 @@ function openDelay(){if(delayMode.value==='off')setDelayMode('interval');screen.
 function exitDemo(){if(demo.value)disconnect();else if(!connected.value&&!reconnecting.value)connect({name:'Виртуальная мультиварка'},true);}
 function escapeAction(e){if(e.key==='Escape'){if(confirmation.value)settleConfirm(false);else if(screen.value!=='home')goBack();}}
 onMounted(()=>document.addEventListener('keydown',escapeAction));onUnmounted(()=>document.removeEventListener('keydown',escapeAction));
-function go(to){masterOpen.value=false;settleConfirm(false);search.value='';liveTemp.value=null;liveTime.value=null;liveProgram.value=null;screen.value=to;err.value='';notice.value='';document.querySelector('.sheet-body')?.scrollTo(0,0);}
+function go(to){settleConfirm(false);search.value='';liveTemp.value=null;liveTime.value=null;liveProgram.value=null;screen.value=to;err.value='';notice.value='';document.querySelector('.sheet-body')?.scrollTo(0,0);}
 function selectProgram(p){if(busy.value)return;choose(p);go('program');}
 function forget(){remembered.value=null;localStorage.removeItem('r4s-device');}
 onMounted(()=>{if(native&&autoConnect.value&&remembered.value?.id)connect(remembered.value);});
@@ -89,8 +89,8 @@ function log(message){logs.value=[...logs.value,`${new Date().toLocaleTimeString
 function fail(e){err.value=e?.message||String(e);log(`Ошибка: ${err.value}`);}
 function disarm(){armed.value=false;notice.value='';}
 function choose(p){presetId.value=null;presetName.value='';delayMode.value='off';selected.value=p.id;minutes.value=p.minutes;temp.value=p.temp;warm.value=false;disarm();}
-function update(s){if(screen.value==='master'&&!canChangeTemperature(s))screen.value='home';if(!canChangeTemperature(s)||s.program!==liveProgram.value){liveTemp.value=null;liveTime.value=null;liveProgram.value=null;}status.value=s;if(recoveryNoticePending){recoveryNoticePending=false;err.value='';showNotice(restoredNotice);}lastRead.value=new Date().toLocaleTimeString();if(!matches(s,draft.value))armed.value=false;}
-function lost(retrying=false){if(screen.value==='master'||screen.value==='errorDetails')screen.value='home';masterOpen.value=false;settleConfirm(false);clearNoticeTimer();recoveryNoticePending=false;reconnecting.value=!!retrying;liveTemp.value=null;liveTime.value=null;liveProgram.value=null;generation++;session?.close();session=null;connected.value=false;status.value=null;armed.value=false;clearInterval(pollTimer);lastRead.value='';notice.value='Связь потеряна. Приготовление может продолжаться — проверьте прибор.';}
+function update(s){if(screen.value==='master'&&!canChangeTemperature(s))screen.value='home';if(screen.value==='errorDetails'&&!deviceFault(s))screen.value='home';if(!canChangeTemperature(s)||s.program!==liveProgram.value){liveTemp.value=null;liveTime.value=null;liveProgram.value=null;}status.value=s;if(recoveryNoticePending){recoveryNoticePending=false;err.value='';showNotice(restoredNotice);}lastRead.value=new Date().toLocaleTimeString();if(!matches(s,draft.value))armed.value=false;}
+function lost(retrying=false){if(screen.value==='master'||screen.value==='errorDetails')screen.value='home';settleConfirm(false);clearNoticeTimer();recoveryNoticePending=false;reconnecting.value=!!retrying;liveTemp.value=null;liveTime.value=null;liveProgram.value=null;generation++;session?.close();session=null;connected.value=false;status.value=null;armed.value=false;clearInterval(pollTimer);lastRead.value='';notice.value='Связь потеряна. Приготовление может продолжаться — проверьте прибор.';}
 async function disconnect(){const t=transport;lost();transport=null;demo.value=false;version.value='';name.value='';try{await t?.disconnect();}catch(e){fail(e);}}
 async function stopScan(){clearTimeout(scanTimer);if(scanning.value){scanning.value=false;try{await NativeTransport.stopScan();}catch(e){fail(e);}}}
 async function scan(){err.value='';notice.value='';if(!native){err.value='Для реального BLE установите Android-приложение. В браузере доступна демонстрация.';return;}if(busy.value||connected.value||scanning.value||reconnecting.value)return;busy.value=true;deviceList.value=[];try{await NativeTransport.initialize();scanning.value=true;await NativeTransport.scan(d=>{if(!scanning.value)return;const i=deviceList.value.findIndex(x=>x.id===d.id);if(i>=0)deviceList.value[i]=d;else deviceList.value.push(d);});scanTimer=setTimeout(stopScan,15000);}catch(e){await stopScan();fail(e);}finally{busy.value=false;}}
@@ -116,7 +116,7 @@ async function saveLiveTemperature(){
  if(!liveEditable.value||!liveValid.value)return;
  const target=liveTemp.value, expected=liveProgram.value;
  if(!await askConfirm('Изменить температуру до '+target+' °C?'))return;
- await operation(async(s,token)=>{const state=await s.changeTemperature(target,expected);if(token===generation){update(state);liveTemp.value=state.temp;showNotice('Прибор подтвердил изменение температуры.');}});
+ await operation(async(s,token)=>{const state=await s.changeTemperature(target,expected);if(token===generation){update(state);if(screen.value==='master'&&canChangeTemperature(state)){liveProgram.value=state.program;liveTemp.value=state.temp;}showNotice('Прибор подтвердил изменение температуры.');}});
 }
 const timeEditable=computed(()=>liveEditable.value&&status.value?.mode===5);
 const timeValid=computed(()=>{try{return liveTime.value!==null&&liveProgram.value===status.value?.program&&validateLiveTime(status.value,liveTime.value)===liveTime.value;}catch{return false;}});
@@ -125,7 +125,7 @@ async function saveLiveTime(){
  if(!timeEditable.value||!timeValid.value)return;
  const target=liveTime.value, expected=liveProgram.value;
  if(!await askConfirm('Установить оставшееся время: '+target+' мин?'))return;
- await operation(async(s,token)=>{const state=await s.changeTime(target,expected);if(token===generation){update(state);liveTime.value=state.minutes;showNotice('Прибор подтвердил изменение времени.');}});
+ await operation(async(s,token)=>{const state=await s.changeTime(target,expected);if(token===generation){update(state);if(screen.value==='master'&&canChangeTemperature(state)){liveProgram.value=state.program;liveTime.value=state.minutes;}showNotice('Прибор подтвердил изменение времени.');}});
 }
 const lockEditable=computed(()=>connected.value&&!busy.value&&!!status.value&&[0,1].includes(status.value.mode)&&!fault.value);
 async function toggleSound(){if(!editable.value)return;const target=!status.value.sound;await operation(async(s,token)=>{const state=await s.changeSound(target);if(token===generation){update(state);showNotice(state.sound?'Звуковые сигналы включены.':'Звуковые сигналы выключены.');}});}
@@ -162,7 +162,7 @@ onUnmounted(cleanup);
 </script>
 <template>
 <main class="phone" :data-theme="theme">
- <div class="appbar">
+ <div class="appbar" :inert="screen!=='home'||!!confirmation">
   <button class="chip" :class="{off:!connected,demo:demo,err:!!fault,warn:connected&&!status}" @click="go('connection')"><span class="dot"></span>{{demo?'Демо':reconnecting?'Связь…':connected?(fault?'Ошибка':status?'На связи':'Нет данных'):'Нет связи'}}</button>
   <div class="right">
    <button class="iconbtn" :class="{on:status?.locked}" :disabled="!lockEditable" aria-label="Блокировка панели" @click="toggleLock"><AppIcon :name="status?.locked?'lock':'unlock'"/></button>
@@ -171,7 +171,7 @@ onUnmounted(cleanup);
    <button class="iconbtn" aria-label="Настройки" @click="go('settings')"><AppIcon name="gear"/></button>
   </div>
  </div>
- <div class="main">
+ <div class="main" :inert="screen!=='home'||!!confirmation">
   <div v-if="demo" class="demostrip"><AppIcon name="flask"/><span><b>Демонстрационный режим · без нагрева</b>Прибор не управляется.</span></div>
   <div class="dial" :data-tone="dialTone" role="status"><div class="ring" :class="{spinning:dialActive}"></div><div class="center"><template v-if="dialTimer"><strong class="big">{{duration(dialTimer.minutes)}}</strong><span class="unit">{{dialTimer.label}}</span></template><AppIcon v-else :name="dialIcon" class="dial-icon"/></div><span v-if="status?.locked" class="dial-lock"><AppIcon name="lock"/></span><span v-if="demo" class="dial-demo">Демо</span></div>
   <h1 class="sname" :data-tone="dialTone">{{dialTitle}}</h1>
@@ -196,14 +196,14 @@ onUnmounted(cleanup);
    <button class="prow linkrow" @click="go('catalog')"><span class="ic"><AppIcon name="catalog"/></span><span class="tt"><b>Программы и предустановки</b><small>Все программы и звёзды</small></span><AppIcon class="chev" name="chev"/></button>
   </div></div>
  </div>
- <div class="primary-bar">
+ <div class="primary-bar" :inert="screen!=='home'||!!confirmation">
   <button v-if="!connected" class="btn pri" :disabled="busy||reconnecting" @click="remembered?connect(remembered):go('connection')"><AppIcon name="bluetooth"/>{{reconnecting?'Восстановление связи…':'Подключить мультиварку'}}</button>
   <button v-else-if="!status||active(status)||status.mode===1" class="btn danger" :disabled="busy" @click="confirmStop"><AppIcon name="stop"/>{{status?.mode===2?'Отменить отсрочку':isReheating(status)?'Остановить разогрев':status?.mode===6?'Остановить подогрев':'Остановить'}}</button>
   <div v-if="connected&&status&&!fault&&!active(status)&&status.mode!==1" class="pair"><button class="btn pri" :disabled="!editable" @click="go('catalog')"><AppIcon name="catalog"/>Приготовить</button><button class="btn pri light" :disabled="!editable" @click="startReheat"><AppIcon name="warm"/>Разогреть</button></div>
  </div>
  <template v-if="screen!=='home'">
   <div class="scrim" @click="closeSheet"></div>
-  <section class="sheet tall" role="dialog" aria-modal="true" :aria-label="sheetTitle">
+  <section class="sheet tall" :inert="!!confirmation" role="dialog" aria-modal="true" :aria-label="sheetTitle">
    <div class="grab"></div><div class="sheet-head"><button v-if="parentScreen!=='home'" class="iconbtn" aria-label="Назад" @click="goBack"><AppIcon name="back"/></button><h2>{{sheetTitle}}</h2><button class="iconbtn" aria-label="Закрыть" @click="closeSheet"><AppIcon name="close"/></button></div>
    <div class="sheet-body" :key="screen">
     <template v-if="screen==='catalog'">
