@@ -5,7 +5,7 @@ const fontLicenses = {
   name: 'font-licenses',
   apply: 'build',
   generateBundle() {
-    for (const font of ['inter','fraunces','literata']) {
+    for (const font of ['inter','literata']) {
       this.emitFile({ type: 'asset', fileName: 'font-licenses/'+font+'.txt', source: readFileSync(new URL('./node_modules/@fontsource-variable/'+font+'/LICENSE', import.meta.url), 'utf8') });
     }
   }
