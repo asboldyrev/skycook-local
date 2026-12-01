@@ -24,7 +24,7 @@ star:'<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.6 1-5.8-4.3-4.1 
 preset:'<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/>',
 trash:'<path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
 minus:'<path d="M6 12h12"/>',plus:'<path d="M12 6v12M6 12h12"/>',
-refresh:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.2 8a7.5 7.5 0 0 1 12.4-2.6L20 8M4 16l2.4 2.6A7.5 7.5 0 0 0 18.8 16"/>',
+refresh:'<path d="M5.505 8.25A7.5 7.5 0 0 1 19.5 12M16.5 9l3 3 3-3M18.495 15.75A7.5 7.5 0 0 1 4.5 12M1.5 15l3-3 3 3"/>',
 edit:'<path d="M4 20h4L18 10l-4-4L4 16zM14 6l4 4"/>',
 stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',catalog:'<path d="M4 6h16M4 12h16M4 18h10"/>',chev:'<path d="M9 5l7 7-7 7"/>',back:'<path d="M15 5l-7 7 7 7"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',play:'<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>',
 info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
