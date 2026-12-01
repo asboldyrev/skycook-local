@@ -6,8 +6,9 @@ for(const file of ['CookerService.java','CookerPlugin.java'])fs.copyFileSync('na
 fs.writeFileSync(java+'/MainActivity.java',`package local.skycook.controller;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
+import androidx.activity.OnBackPressedCallback;
 public class MainActivity extends BridgeActivity {
- @Override public void onCreate(Bundle state){registerPlugin(CookerPlugin.class);super.onCreate(state);}
+ @Override public void onCreate(Bundle state){registerPlugin(CookerPlugin.class);super.onCreate(state);getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){@Override public void handleOnBackPressed(){if(!CookerPlugin.systemBack())moveTaskToBack(true);}});}
 }
 `);
 const path=base+'/AndroidManifest.xml';
