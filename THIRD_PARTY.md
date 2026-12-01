@@ -21,3 +21,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## Fonts
+
+- Inter — Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).
+- Literata — Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata).
+
+Both fonts are distributed under SIL Open Font License 1.1 via Fontsource. The build includes the original license files from the installed packages in `font-licenses/`.
