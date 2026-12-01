@@ -276,7 +276,7 @@ onUnmounted(cleanup);
    </div>
   </section>
  </template>
- <div v-if="err||notice" class="toast" :class="{error:!!err}" role="status"><span>{{err||notice}}</span><button aria-label="Закрыть сообщение" @click="err='';notice=''"><AppIcon name="close"/></button></div>
+ <div v-if="err||notice" class="toast" :class="{error:!!err,warn:!err&&!connected,pending:!err&&connected&&(!status||recoveryNoticePending)}" role="status"><span>{{err||notice}}</span><button aria-label="Закрыть сообщение" @click="err='';notice=''"><AppIcon name="close"/></button></div>
  <template v-if="confirmation"><div class="scrim confirmation-scrim" @click="settleConfirm(false)"></div><section class="dialog" role="alertdialog" aria-modal="true" aria-label="Подтверждение"><h2>Подтвердите действие</h2><p>{{confirmation}}</p><div class="btns"><button class="btn sec" @click="settleConfirm(false)">Отмена</button><button class="btn pri" @click="settleConfirm(true)">Подтвердить</button></div></section></template>
 </main>
 </template>
