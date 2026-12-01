@@ -24,7 +24,7 @@ star:'<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.6 1-5.8-4.3-4.1 
 preset:'<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/>',
 trash:'<path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
 minus:'<path d="M6 12h12"/>',plus:'<path d="M12 6v12M6 12h12"/>',
-refresh:'<path d="M5.505 8.25A7.5 7.5 0 0 1 19.5 12M16.5 9l3 3 3-3M18.495 15.75A7.5 7.5 0 0 1 4.5 12M1.5 15l3-3 3 3"/>',
+refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
 edit:'<path d="M4 20h4L18 10l-4-4L4 16zM14 6l4 4"/>',
 stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',catalog:'<path d="M4 6h16M4 12h16M4 18h10"/>',chev:'<path d="M9 5l7 7-7 7"/>',back:'<path d="M15 5l-7 7 7 7"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',play:'<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>',
 info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
@@ -36,4 +36,4 @@ bluetooth:'<path d="M7 7l10 10-5 4V3l5 4L7 17"/>',sun:'<circle cx="12" cy="12" r
 };
 const markup=computed(()=>paths[props.name==='starFill'?'star':props.name]||paths.pot);
 </script>
-<template><svg viewBox="0 0 24 24" :fill="name==='starFill'?'currentColor':'none'" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="markup"></svg></template>
+<template><svg viewBox="0 0 24 24" :fill="name==='starFill'?'currentColor':'none'" stroke="currentColor" :stroke-width="name==='refresh'?2:1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="markup"></svg></template>
