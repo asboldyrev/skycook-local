@@ -1,7 +1,8 @@
 <script setup>
 import {ref,computed,onUnmounted,onMounted,watch} from 'vue';
 import AppIcon from './AppIcon.vue';
-import {Capacitor} from '@capacitor/core';
+import {Capacitor,registerPlugin} from '@capacitor/core';
+const AndroidNavigation=registerPlugin('CookerNative');
 import {NativeTransport} from './ble.js';
 import {DemoTransport} from './demo.js';
 import {STORAGE_KEY,loadLibrary,savePreset,toggleFavorite} from './presets.js';
@@ -60,7 +61,12 @@ function setMinutes(v){minutes.value=Math.min(program.value.max,Math.max(program
 function openMaster(){if(liveEditable.value){go('master');openLiveTemperature();if(timeEditable.value)openLiveTime();}}
 function openDelay(){if(delayMode.value==='off')setDelayMode('interval');screen.value='delay';}
 function exitDemo(){if(demo.value)disconnect();else if(!connected.value&&!reconnecting.value)connect({name:'Виртуальная мультиварка'},true);}
-function escapeAction(e){if(e.key==='Escape'){if(confirmation.value)settleConfirm(false);else if(screen.value!=='home')goBack();}}
+function handleBack(){if(confirmation.value){settleConfirm(false);return;}if(screen.value!=='home'){goBack();return;}if(native)AndroidNavigation.backgroundApp().catch(fail);}
+function escapeAction(e){if(e.key==='Escape'){e.preventDefault();handleBack();}}
+let backListener;
+let disposed=false;
+onMounted(async()=>{if(native){try{const listener=await AndroidNavigation.addListener('systemBack',handleBack);if(disposed)await listener.remove();else backListener=listener;}catch(e){fail(e);}}});
+onUnmounted(()=>{disposed=true;backListener?.remove();});
 onMounted(()=>document.addEventListener('keydown',escapeAction));onUnmounted(()=>document.removeEventListener('keydown',escapeAction));
 function go(to){settleConfirm(false);search.value='';liveTemp.value=null;liveTime.value=null;liveProgram.value=null;screen.value=to;err.value='';notice.value='';document.querySelector('.sheet-body')?.scrollTo(0,0);}
 function selectProgram(p){if(busy.value)return;choose(p);go('program');}
@@ -127,7 +133,7 @@ async function saveLiveTime(){
  if(!await askConfirm('Установить оставшееся время: '+target+' мин?'))return;
  await operation(async(s,token)=>{const state=await s.changeTime(target,expected);if(token===generation){update(state);if(screen.value==='master'&&canChangeTemperature(state)){liveProgram.value=state.program;liveTime.value=state.minutes;}showNotice('Прибор подтвердил изменение времени.');}});
 }
-const lockEditable=computed(()=>connected.value&&!busy.value&&!!status.value&&[0,1].includes(status.value.mode)&&!fault.value);
+const lockEditable=computed(()=>connected.value&&!busy.value&&!!status.value&&!fault.value);
 async function toggleSound(){if(!editable.value)return;const target=!status.value.sound;await operation(async(s,token)=>{const state=await s.changeSound(target);if(token===generation){update(state);showNotice(state.sound?'Звуковые сигналы включены.':'Звуковые сигналы выключены.');}});}
 async function toggleLock(){
  if(!lockEditable.value)return;
@@ -181,7 +187,7 @@ onUnmounted(cleanup);
   <div v-if="!connected" class="banner warn"><AppIcon name="wifi"/><div><b>Приготовление может продолжаться</b>Проверьте мультиварку на месте. {{reconnecting?'Восстанавливаем соединение…':''}}</div></div>
   <div v-else-if="!status" class="banner warn"><AppIcon name="question"/><div><b>Состояние не подтверждено</b>Управление ограничено. Проверьте прибор и запросите состояние повторно.</div></div>
   <template v-if="fault"><div class="errhead" :class="fault.code===1?'warn':fault.code===255?'neutral':'danger'"><AppIcon name="alert"/><div><small>{{faultClass}}</small><b>{{fault.title}}</b></div></div><div class="sec"><h2 class="seclabel">Что сделать сейчас</h2><p class="errtext">{{fault.advice}}</p></div><div class="sec"><h2 class="seclabel">Что дальше</h2><p class="errtext">{{faultNext}}</p></div><button class="linkbtn" @click="go('errorDetails')"><AppIcon name="flask"/>Подробности и код BLE<AppIcon class="chev" name="chev"/></button></template>
-  <div v-if="status?.locked" class="lockbar"><AppIcon name="lock"/><div><b>Панель управления заблокирована</b><small>Запуск готовки недоступен.</small></div><button class="btn violet" :disabled="!lockEditable" @click="toggleLock">Разблокировать панель</button></div>
+  <div v-if="status?.locked" class="lockbar"><AppIcon name="lock"/><div><b>Панель управления заблокирована</b><small>{{active(status)?'Панель прибора заблокирована во время работы.':'Запуск готовки недоступен.'}}</small></div><button class="btn violet" :disabled="!lockEditable" @click="toggleLock">Разблокировать панель</button></div>
   <template v-if="connected&&status&&!fault&&active(status)">
    <div v-if="status.mode===3&&status.program!==10" class="banner"><AppIcon name="flame"/><div><b>Идёт предварительный нагрев</b>Отсчёт времени начнётся после нагрева.</div></div>
    <div v-if="status.program===10" class="banner"><AppIcon name="bolt"/><div><b>Идёт «Экспресс»</b>Автоматическая программа, время и температура не задаются.</div></div>
@@ -246,7 +252,7 @@ onUnmounted(cleanup);
      <label class="rowtoggle"><div class="left"><b><AppIcon name="flask"/>Демонстрационный режим</b><small>{{demo?'Включён — прибор не управляется':'Интерфейс без реального прибора'}}</small></div><input class="sw" type="checkbox" :checked="demo" :disabled="busy||(!demo&&(connected||reconnecting))" @click.prevent="exitDemo"></label>
      <button class="linkbtn" @click="go('connection')"><AppIcon name="bluetooth"/>Настройки подключения<AppIcon class="chev" name="chev"/></button>
      <h3 class="seclabel sec"><AppIcon name="pot"/>Мультиварка</h3>
-     <label class="rowtoggle"><div class="left"><b><AppIcon name="lock"/>Блокировка панели управления</b><small>{{status?(status.locked?'Заблокирована':'Разблокирована'):'Состояние неизвестно'}}</small><small>Изменение доступно в ожидании или настройке.</small></div><input class="sw" type="checkbox" :checked="!!status?.locked" :disabled="!lockEditable" @click.prevent="toggleLock"></label>
+     <label class="rowtoggle"><div class="left"><b><AppIcon name="lock"/>Блокировка панели управления</b><small>{{status?(status.locked?'Заблокирована':'Разблокирована'):'Состояние неизвестно'}}</small></div><input class="sw" type="checkbox" :checked="!!status?.locked" :disabled="!lockEditable" @click.prevent="toggleLock"></label>
      <label class="rowtoggle"><div class="left"><b><AppIcon name="sound"/>Звук мультиварки</b><small>{{status?(status.sound?'Звук включён':'Звук выключен'):'Состояние неизвестно'}}</small></div><input class="sw" type="checkbox" :checked="!!status?.sound" :disabled="!editable" @click.prevent="toggleSound"></label>
      <h3 class="seclabel sec"><AppIcon name="sun"/>Оформление</h3><div class="seg"><button v-for="t in [{id:'system',label:'Системная'},{id:'light',label:'Светлая'},{id:'dark',label:'Тёмная'}]" :key="t.id" :class="{on:theme===t.id}" @click="theme=t.id">{{t.label}}</button></div>
      <h3 class="seclabel sec">Уведомления</h3><label class="rowtoggle"><div class="left"><b>События мультиварки</b><small>Начало, остановка, подогрев, ошибки и потеря связи</small></div><input class="sw" type="checkbox" v-model="eventNotifications"></label><p class="hintline left">Постоянное уведомление требуется Android для фонового мониторинга.</p>
