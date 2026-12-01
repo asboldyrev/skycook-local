@@ -11,6 +11,8 @@ public class CookerPlugin extends Plugin {
  final Handler h=new Handler(Looper.getMainLooper());
  @Override public void load(){current=this;}
  static void lost(boolean retrying){JSObject o=new JSObject();o.put("retrying",retrying);if(current!=null)current.notifyListeners("lost",o,false);}
+ static boolean systemBack(){if(current==null||!current.hasListeners("systemBack"))return false;current.notifyListeners("systemBack",new JSObject(),false);return true;}
+ @PluginMethod public void backgroundApp(PluginCall c){getActivity().runOnUiThread(()->{getActivity().moveTaskToBack(true);c.resolve();});}
  static void restored(){if(current!=null)current.notifyListeners("restored",new JSObject(),false);}
  @PluginMethod public void notificationPermission(PluginCall c){if(Build.VERSION.SDK_INT<33||getPermissionState("notifications")==PermissionState.GRANTED)c.resolve();else requestPermissionForAlias("notifications",c,"permissionResult");}
  @PermissionCallback private void permissionResult(PluginCall c){c.resolve();}
