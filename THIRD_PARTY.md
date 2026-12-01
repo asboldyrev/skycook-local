@@ -25,7 +25,6 @@ THE SOFTWARE.
 ## Fonts
 
 - Inter — Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).
-- Fraunces — Copyright 2020 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces).
 - Literata — Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata).
 
-All three are distributed under SIL Open Font License 1.1 via Fontsource. The build includes the original license files from the installed packages in `font-licenses/`.
+Both fonts are distributed under SIL Open Font License 1.1 via Fontsource. The build includes the original license files from the installed packages in `font-licenses/`.
