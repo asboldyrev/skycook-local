@@ -19,11 +19,11 @@ export class Session {
  async changeLock(enabled){
  if(typeof enabled!=='boolean')throw Error('Недопустимое значение блокировки');
  const before=await this.status();
- if(![0,1].includes(before.mode)||deviceFault(before))throw Object.assign(Error('Изменение блокировки доступно только в ожидании'),{actualState:before});
+ if(deviceFault(before))throw Object.assign(Error('Изменение блокировки недоступно при ошибке прибора'),{actualState:before});
  if(before.locked===enabled)return before;
  const ack=await this.request(CMD.SET_LOCK,[enabled?1:0]);
  const after=await this.status();
- if(ack.length!==1||ack[0]!==1||after.locked!==enabled)throw Object.assign(Error('Изменение блокировки не подтверждено. Проверьте панель прибора'),{actualState:after});
+ if(ack.length!==1||ack[0]!==1||after.locked!==enabled||deviceFault(after))throw Object.assign(Error('Изменение блокировки не подтверждено. Проверьте панель прибора'),{actualState:after});
  return after;
  }
  async configure(d){const before=await this.status();if(!idle(before))throw Error('Мультиварка не в режиме ожидания, заблокирована или сообщает об ошибке');const response=await this.request(CMD.SET,encodeProgram(d));if(response.length!==1)throw Error('Неожиданный ответ на установку программы'); // Some RMC-M200 firmware returns zero even on success; readback is authoritative.
